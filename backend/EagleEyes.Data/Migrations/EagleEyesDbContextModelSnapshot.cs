@@ -14,7 +14,7 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208052938_InitialPocSchema";
+    public override string LastMigrationId => "20261208162435_RecorderIndexSchema";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -255,6 +255,51 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("EagleEyes.Data.RecordingGap", b =>
+            {
+                b.Property<long>("RecordingGapId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("recording_gap_id");
+
+                b.Property<string>("CameraId")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("camera_id");
+
+                b.Property<string>("Detail")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("detail");
+
+                b.Property<string>("EndedAt")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("ended_at");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("reason");
+
+                b.Property<string>("StartedAt")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("started_at");
+
+                b.HasKey("RecordingGapId");
+
+                b.HasIndex("CameraId", "StartedAt")
+                    .HasDatabaseName("ix_recording_gaps_camera_id_started_at");
+
+                b.ToTable("recording_gaps", t =>
+                    {
+                        t.HasCheckConstraint("ck_recording_gaps_ended_after_started", "ended_at > started_at");
+
+                        t.HasCheckConstraint("ck_recording_gaps_reason", "reason IN ('ProcessExited', 'CameraUnreachable', 'ServiceDown', 'Unknown')");
+                    });
+            });
+
         modelBuilder.Entity("EagleEyes.Data.RecordingSegment", b =>
             {
                 b.Property<long>("RecordingSegmentId")
@@ -271,6 +316,10 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .HasColumnName("ended_at");
 
+                b.Property<long?>("FrameCount")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("frame_count");
+
                 b.Property<string>("Path")
                     .IsRequired()
                     .HasColumnType("TEXT")
@@ -279,6 +328,12 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("SizeBytes")
                     .HasColumnType("INTEGER")
                     .HasColumnName("size_bytes");
+
+                b.Property<string>("StartClock")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("start_clock");
 
                 b.Property<string>("StartedAt")
                     .IsRequired()
@@ -290,7 +345,10 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CameraId", "StartedAt")
                     .HasDatabaseName("ix_recording_segments_camera_id_started_at");
 
-                b.ToTable("recording_segments");
+                b.ToTable("recording_segments", t =>
+                    {
+                        t.HasCheckConstraint("ck_recording_segments_start_clock", "start_clock IN ('Wall', 'File')");
+                    });
             });
 
         modelBuilder.Entity("EagleEyes.Data.RetentionPolicy", b =>
@@ -422,6 +480,17 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("EagleEyes.Data.Event", b =>
+            {
+                b.HasOne("EagleEyes.Data.Camera", "Camera")
+                    .WithMany()
+                    .HasForeignKey("CameraId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Camera");
+            });
+
+        modelBuilder.Entity("EagleEyes.Data.RecordingGap", b =>
             {
                 b.HasOne("EagleEyes.Data.Camera", "Camera")
                     .WithMany()

@@ -29,6 +29,7 @@ public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> opti
     public DbSet<Camera> Cameras => Set<Camera>();
     public DbSet<CameraStream> CameraStreams => Set<CameraStream>();
     public DbSet<RecordingSegment> RecordingSegments => Set<RecordingSegment>();
+    public DbSet<RecordingGap> RecordingGaps => Set<RecordingGap>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<Clip> Clips => Set<Clip>();
     public DbSet<Snapshot> Snapshots => Set<Snapshot>();
@@ -121,6 +122,8 @@ public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> opti
         // Enums are stored by name so the column reads without a lookup and survives reordering.
         configurationBuilder.Properties<StreamKind>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<RetentionTarget>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<SegmentStartClock>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<GapReason>().HaveConversion<string>().HaveMaxLength(32);
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -150,11 +153,27 @@ public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> opti
 
         b.Entity<RecordingSegment>(e =>
         {
-            e.ToTable("recording_segments");
+            e.ToTable("recording_segments", t =>
+                t.HasCheckConstraint("ck_recording_segments_start_clock", "start_clock IN ('Wall', 'File')"));
             e.HasKey(x => x.RecordingSegmentId);
             e.HasOne(x => x.Camera).WithMany().HasForeignKey(x => x.CameraId).OnDelete(DeleteBehavior.Restrict);
             // Playback lookup: the segment covering an instant for one camera.
             e.HasIndex(x => new { x.CameraId, x.StartedAt }).HasDatabaseName("ix_recording_segments_camera_id_started_at");
+        });
+
+        b.Entity<RecordingGap>(e =>
+        {
+            e.ToTable("recording_gaps", t =>
+            {
+                // Text comparison is time comparison because the timestamp text is fixed width.
+                t.HasCheckConstraint("ck_recording_gaps_ended_after_started", "ended_at > started_at");
+                t.HasCheckConstraint("ck_recording_gaps_reason",
+                    "reason IN ('ProcessExited', 'CameraUnreachable', 'ServiceDown', 'Unknown')");
+            });
+            e.HasKey(x => x.RecordingGapId);
+            e.HasOne(x => x.Camera).WithMany().HasForeignKey(x => x.CameraId).OnDelete(DeleteBehavior.Restrict);
+            // Timeline lookup: the gaps overlapping a window for one camera.
+            e.HasIndex(x => new { x.CameraId, x.StartedAt }).HasDatabaseName("ix_recording_gaps_camera_id_started_at");
         });
 
         b.Entity<Event>(e =>

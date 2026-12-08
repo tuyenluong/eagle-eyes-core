@@ -19,13 +19,19 @@ public static class Seeder
         }
     }
 
-    /// <summary>Continuous back-to-back segments, <paramref name="segmentSeconds"/> long, per camera.</summary>
-    public static int Segments(SqliteConnection c, int cameras, DateTimeOffset start, TimeSpan span, int segmentSeconds)
+    /// <summary>
+    /// Continuous back-to-back segments, <paramref name="segmentSeconds"/> long, per camera.
+    /// <paramref name="includeStartClock"/> false writes rows as the schema before start_clock existed.
+    /// </summary>
+    public static int Segments(SqliteConnection c, int cameras, DateTimeOffset start, TimeSpan span, int segmentSeconds, bool includeStartClock = true)
     {
         using var tx = c.BeginTransaction();
         using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "INSERT INTO recording_segments(camera_id,path,started_at,ended_at,size_bytes) VALUES($c,$p,$s,$e,$z)";
+        // start_clock has no database default after the migration that added it; a writer must name the clock.
+        cmd.CommandText = includeStartClock
+            ? "INSERT INTO recording_segments(camera_id,path,started_at,ended_at,size_bytes,start_clock) VALUES($c,$p,$s,$e,$z,'Wall')"
+            : "INSERT INTO recording_segments(camera_id,path,started_at,ended_at,size_bytes) VALUES($c,$p,$s,$e,$z)";
         var pc = cmd.Parameters.Add("$c", SqliteType.Text);
         var pp = cmd.Parameters.Add("$p", SqliteType.Text);
         var ps = cmd.Parameters.Add("$s", SqliteType.Text);

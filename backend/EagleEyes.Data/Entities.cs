@@ -63,6 +63,45 @@ public sealed class RecordingSegment
     /// <summary>Null while the segment is still being written.</summary>
     public DateTimeOffset? EndedAt { get; set; }
     public long SizeBytes { get; set; }
+    /// <summary>
+    /// Frames in the segment as counted by the recorder. Null until the segment closes. The FFmpeg
+    /// <c>segment_list</c> file carries a constant two-frame bias and must never be used for times.
+    /// </summary>
+    public long? FrameCount { get; set; }
+    /// <summary>Which clock gave <see cref="StartedAt"/>.</summary>
+    public SegmentStartClock StartClock { get; set; } = SegmentStartClock.Wall;
+    public Camera? Camera { get; set; }
+}
+
+/// <summary>Which clock a segment's <c>started_at</c> came from.</summary>
+public enum SegmentStartClock
+{
+    /// <summary>The wall-clock time the recorder stamped when it opened the segment.</summary>
+    Wall = 0,
+    /// <summary>Derived from the file.</summary>
+    File = 1,
+}
+
+/// <summary>Why the recording of a camera stopped for a while.</summary>
+public enum GapReason
+{
+    ProcessExited = 0,
+    CameraUnreachable = 1,
+    ServiceDown = 2,
+    Unknown = 3,
+}
+
+/// <summary>A span with no recording for one camera. Stored as data so the timeline can draw it.</summary>
+public sealed class RecordingGap
+{
+    public long RecordingGapId { get; set; }
+    public string CameraId { get; set; } = "";
+    public DateTimeOffset StartedAt { get; set; }
+    /// <summary>Always later than <see cref="StartedAt"/>; the database refuses anything else.</summary>
+    public DateTimeOffset EndedAt { get; set; }
+    public GapReason Reason { get; set; }
+    /// <summary>Free text, e.g. the last stderr line or the exit code.</summary>
+    public string? Detail { get; set; }
     public Camera? Camera { get; set; }
 }
 
