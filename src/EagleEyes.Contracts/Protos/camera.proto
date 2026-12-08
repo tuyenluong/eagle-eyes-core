@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package eagleeyes.v1;
+
+option csharp_namespace = "EagleEyes.Contracts.V1";
+
+// The camera list the client needs before it can draw anything. Playback, events and
+// alarms are deliberately not here; they belong to the card
+// `gRPC API and playback endpoint`, which extends this package.
+service CameraService {
+  rpc ListCameras(ListCamerasRequest) returns (ListCamerasResponse);
+}
+
+message ListCamerasRequest {}
+
+message ListCamerasResponse {
+  repeated Camera cameras = 1;
+}
+
+message Camera {
+  // Stable identifier, the one used everywhere else in the system.
+  string id = 1;
+  // What an operator sees, for example "Gate 1 - east".
+  string display_name = 2;
+  // The MediaMTX path the client pulls video from, for example "cam01".
+  string stream_path = 3;
+  // False when the camera is configured but taken out of service.
+  bool enabled = 4;
+}
