@@ -73,7 +73,23 @@ internal sealed class MediaMtxProcess : IAsyncDisposable
     public int RtspPort { get; }
     public Uri ApiBase => new($"http://127.0.0.1:{ApiPort}/");
     public string RtspBase => $"rtsp://127.0.0.1:{RtspPort}";
-    public string Log => File.Exists(Path.Combine(_dir, "mtx.log")) ? File.ReadAllText(Path.Combine(_dir, "mtx.log")) : "";
+    /// <summary>
+    /// The captured output so far. The writer below keeps its handle open for the life of the test, and on
+    /// Windows a request that does not share write access is refused, which is what <see cref="File.ReadAllText(string)"/>
+    /// asks for. So open it explicitly with shared access: on Unix the share flags are a no-op, on Windows
+    /// they are the difference between reading the log and an IOException in the middle of an assertion.
+    /// </summary>
+    public string Log
+    {
+        get
+        {
+            var path = Path.Combine(_dir, "mtx.log");
+            if (!File.Exists(path)) return "";
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+    }
 
     private MediaMtxProcess(Process p, string dir, int api, int rtsp) { _process = p; _dir = dir; ApiPort = api; RtspPort = rtsp; }
 

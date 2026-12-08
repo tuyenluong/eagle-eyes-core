@@ -313,7 +313,11 @@ public sealed class EventConsumerTests
         Assert.Equal(aiEvent.ModuleIdVersion, row.ModuleIdVersion);
         Assert.Contains('@', row.ModuleIdVersion); // the '@' lives in the value, not the field name
         Assert.Equal(aiEvent.Class, row.EventClass);
-        Assert.Equal(aiEvent.TsUtc.ToDateTimeOffset(), row.TsUtc);
+        // D16: the column holds an instant to microseconds, while a protobuf Timestamp carries
+        // nanoseconds and `ToDateTimeOffset()` hands back 100 ns ticks. So the row is the wire value
+        // truncated, not the wire value itself. Asserting the exact truncated instant keeps this as
+        // tight as before: on a Mac the two happen to be equal, on Windows the seventh digit is real.
+        Assert.Equal(EagleEyesDbContext.ToStoredPrecision(aiEvent.TsUtc.ToDateTimeOffset()), row.TsUtc);
         Assert.Equal(aiEvent.Pts.ToTimeSpan().Ticks / 10, row.Pts);
         Assert.Equal(aiEvent.Confidence, row.Confidence);
         Assert.Equal(aiEvent.Bbox.Left, row.BboxLeft);
