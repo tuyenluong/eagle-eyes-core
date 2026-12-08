@@ -1,4 +1,5 @@
 using EagleEyes.Core;
+using EagleEyes.Service.Cameras;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
@@ -7,7 +8,7 @@ namespace EagleEyes.Service.Recording;
 /// <summary>Wires the recorder (seam S4) up. One call, so Program.cs stays a list of seams.</summary>
 public static class RecordingRegistration
 {
-    /// <summary>Registers the options, the process launcher, the gap sink and the recorder.</summary>
+    /// <summary>Registers the options, the process launcher, the gap sink, the recorder and the hosted service that runs it.</summary>
     /// <param name="services">The container.</param>
     /// <param name="configuration">Where the "Recording" section comes from.</param>
     /// <returns>The container, for chaining.</returns>
@@ -32,6 +33,14 @@ public static class RecordingRegistration
             SeamCompatibility.EnsureSupported(recorder, IRecorder.CurrentVersion);
             return recorder;
         });
+
+        // Enabled is read from configuration, not IOptions<RecordingOptions>: reading the options
+        // validates them, and an empty OutputRoot is valid while recording is off.
+        services.AddHostedService(sp => new RecordingHostedService(
+            configuration.GetSection(RecordingOptions.SectionName).GetValue<bool>(nameof(RecordingOptions.Enabled)),
+            sp.GetRequiredService<IRecorder>,
+            sp.GetRequiredService<ICameraSource>(),
+            sp.GetRequiredService<ILogger<RecordingHostedService>>()));
         return services;
     }
 }

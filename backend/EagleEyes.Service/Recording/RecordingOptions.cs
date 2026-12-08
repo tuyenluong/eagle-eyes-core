@@ -12,6 +12,16 @@ public sealed class RecordingOptions
     /// <summary>Configuration section name.</summary>
     public const string SectionName = "Recording";
 
+    /// <summary>
+    /// Whether the host records the enabled cameras from start to stop. Off by default, because
+    /// <see cref="OutputRoot"/> has no default and the rest of the host must still start without it.
+    /// </summary>
+    /// <remarks>
+    /// Read without options validation (see <c>AddRecorder</c>): the validator refuses an empty
+    /// <see cref="OutputRoot"/>, which is the normal state while this is false.
+    /// </remarks>
+    public bool Enabled { get; set; }
+
     /// <summary>The FFmpeg executable: a bare name resolved on PATH, or a full path.</summary>
     public string FfmpegPath { get; set; } = "ffmpeg";
 
