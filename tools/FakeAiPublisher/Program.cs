@@ -68,16 +68,18 @@ catch (Exception ex)
     Console.Error.WriteLine($"connect to {Opt("host") ?? "localhost"}:{Opt("port") ?? (tls ? "8883" : "1883")} failed: {ex.GetType().Name}: {ex.Message}");
     return 2;
 }
-var delay = burst || opts.RatePerSecond <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(1 / opts.RatePerSecond);
+var pacer = new Pacer(burst ? 0 : opts.RatePerSecond);
+var clock = System.Diagnostics.Stopwatch.StartNew();
 var sent = 0;
 try
 {
     foreach (var o in gen.Run(scenario))
     {
+        var wait = pacer.WaitBefore(sent, clock.Elapsed);
+        if (wait > TimeSpan.Zero) await Task.Delay(wait);
         await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(o.Topic).WithPayload(o.Payload)
             .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce).Build());
         sent++;
-        if (delay > TimeSpan.Zero) await Task.Delay(delay);
     }
 }
 catch (Exception ex)
