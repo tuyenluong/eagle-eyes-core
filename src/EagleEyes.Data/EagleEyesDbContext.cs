@@ -1,8 +1,153 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace EagleEyes.Data;
 
-/// <summary>Placeholder database context. The model and migrations land with the first data card.</summary>
+/// <summary>
+/// The POC subset of the VMS database. Timestamps and geometry decisions are recorded here.
+/// </summary>
+/// <remarks>
+/// TIMESTAMPS. Every instant is stored as TEXT in a fixed-width UTC form, <c>yyyy-MM-ddTHH:mm:ss.ffffffZ</c>
+/// (microseconds, the precision PostgreSQL timestamptz has). Fixed width makes lexical order equal
+/// chronological order, so the (camera_id, started_at) index range-scans correctly; the default EF
+/// SQLite text format trims trailing zeros and does not sort. The text is valid ISO-8601 that PostgreSQL
+/// casts to timestamptz unchanged, so the move needs a type change but no value rewrite. The instant is
+/// always UTC; a local time is never stored (D16).
+///
+/// GEOMETRY. Normalised 0-1 doubles in plain columns (D8), CHECKed to the range. No geometry type, no
+/// JSON blob: a bbox is four double columns, which PostgreSQL has as double precision.
+/// </remarks>
 public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> options) : DbContext(options)
 {
+    private const string Format = "yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'";
+
+    public DbSet<Site> Sites => Set<Site>();
+    public DbSet<Camera> Cameras => Set<Camera>();
+    public DbSet<CameraStream> CameraStreams => Set<CameraStream>();
+    public DbSet<RecordingSegment> RecordingSegments => Set<RecordingSegment>();
+    public DbSet<Event> Events => Set<Event>();
+    public DbSet<Clip> Clips => Set<Clip>();
+    public DbSet<Snapshot> Snapshots => Set<Snapshot>();
+    public DbSet<RetentionPolicy> RetentionPolicies => Set<RetentionPolicy>();
+
+    /// <summary>Instant to fixed-width UTC text.</summary>
+    public static string ToText(DateTimeOffset value) =>
+        value.UtcDateTime.ToString(Format, CultureInfo.InvariantCulture);
+
+    /// <summary>Fixed-width UTC text to instant.</summary>
+    public static DateTimeOffset FromText(string value) =>
+        new(DateTime.SpecifyKind(
+            DateTime.ParseExact(value, Format, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal),
+            DateTimeKind.Utc));
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTimeOffset>()
+            .HaveConversion<UtcTextConverter>();
+        configurationBuilder.Properties<DateTimeOffset?>()
+            .HaveConversion<UtcTextConverter>();
+        // Enums are stored by name so the column reads without a lookup and survives reordering.
+        configurationBuilder.Properties<StreamKind>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<RetentionTarget>().HaveConversion<string>().HaveMaxLength(32);
+    }
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Site>(e =>
+        {
+            e.ToTable("sites");
+            e.HasKey(x => x.SiteId);
+        });
+
+        b.Entity<Camera>(e =>
+        {
+            e.ToTable("cameras");
+            e.HasKey(x => x.CameraId);
+            e.HasOne(x => x.Site).WithMany(s => s.Cameras).HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.SiteId).HasDatabaseName("ix_cameras_site_id");
+            e.HasIndex(x => x.EndpointUuid).IsUnique().HasDatabaseName("ux_cameras_endpoint_uuid");
+        });
+
+        b.Entity<CameraStream>(e =>
+        {
+            e.ToTable("camera_streams");
+            e.HasKey(x => x.CameraStreamId);
+            e.HasOne(x => x.Camera).WithMany(c => c.Streams).HasForeignKey(x => x.CameraId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.CameraId, x.Kind }).IsUnique().HasDatabaseName("ux_camera_streams_camera_id_kind");
+        });
+
+        b.Entity<RecordingSegment>(e =>
+        {
+            e.ToTable("recording_segments");
+            e.HasKey(x => x.RecordingSegmentId);
+            e.HasOne(x => x.Camera).WithMany().HasForeignKey(x => x.CameraId).OnDelete(DeleteBehavior.Restrict);
+            // Playback lookup: the segment covering an instant for one camera.
+            e.HasIndex(x => new { x.CameraId, x.StartedAt }).HasDatabaseName("ix_recording_segments_camera_id_started_at");
+        });
+
+        b.Entity<Event>(e =>
+        {
+            e.ToTable("events", t =>
+            {
+                t.HasCheckConstraint("ck_events_bbox_normalised",
+                    "(bbox_left IS NULL AND bbox_top IS NULL AND bbox_right IS NULL AND bbox_bottom IS NULL) OR " +
+                    "(bbox_left BETWEEN 0 AND 1 AND bbox_top BETWEEN 0 AND 1 AND bbox_right BETWEEN 0 AND 1 AND bbox_bottom BETWEEN 0 AND 1)");
+                t.HasCheckConstraint("ck_events_confidence", "confidence BETWEEN 0 AND 1");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.EventClass).HasColumnName("class");
+            // D6: deduplication is a database guarantee, not application code. An alternate key is a
+            // UNIQUE index in the database and lets clips and snapshots reference the provider id.
+            e.HasAlternateKey(x => x.EventId).HasName("ux_events_event_id");
+            e.HasOne(x => x.Camera).WithMany().HasForeignKey(x => x.CameraId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.CameraId, x.TsUtc }).HasDatabaseName("ix_events_camera_id_ts_utc");
+        });
+
+        b.Entity<Clip>(e =>
+        {
+            e.ToTable("clips");
+            e.HasKey(x => x.ClipId);
+            e.HasOne(x => x.Event).WithMany().HasForeignKey(x => x.EventId).HasPrincipalKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.EventId).HasDatabaseName("ix_clips_event_id");
+            e.HasIndex(x => x.ObjectKey).IsUnique().HasDatabaseName("ux_clips_object_key");
+        });
+
+        b.Entity<Snapshot>(e =>
+        {
+            e.ToTable("snapshots");
+            e.HasKey(x => x.SnapshotId);
+            e.HasOne(x => x.Event).WithMany().HasForeignKey(x => x.EventId).HasPrincipalKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.EventId).HasDatabaseName("ix_snapshots_event_id");
+            e.HasIndex(x => x.ObjectKey).IsUnique().HasDatabaseName("ux_snapshots_object_key");
+        });
+
+        b.Entity<RetentionPolicy>(e =>
+        {
+            e.ToTable("retention_policies");
+            e.HasKey(x => x.RetentionPolicyId);
+            e.HasOne(x => x.Site).WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.SiteId, x.Target }).IsUnique().HasDatabaseName("ux_retention_policies_site_id_target");
+        });
+
+        // snake_case column names, matching the notes (event_id, ts_utc, clip_ref).
+        foreach (var entity in b.Model.GetEntityTypes())
+        {
+            foreach (var p in entity.GetProperties())
+            {
+                if (p.GetColumnName() is { } name && p.FindAnnotation("Relational:ColumnName") is null)
+                {
+                    p.SetColumnName(Snake(name));
+                }
+            }
+        }
+    }
+
+    private static string Snake(string s) => Regex.Replace(s, "(?<=[a-z0-9])([A-Z])", "_$1").ToLowerInvariant();
+
+    private sealed class UtcTextConverter() : ValueConverter<DateTimeOffset, string>(
+        v => ToText(v), v => FromText(v));
 }

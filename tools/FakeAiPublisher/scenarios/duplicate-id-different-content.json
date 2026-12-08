@@ -1,0 +1,1 @@
+{"description":"Same event_id with different content, which a consumer must not treat as a new event.","steps":[{"mutation":"none","count":1},{"mutation":"duplicate_id_different_content","count":1}]}

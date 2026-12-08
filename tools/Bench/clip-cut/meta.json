@@ -1,0 +1,1308 @@
+{
+  "configs": [
+    {
+      "label": "keyint30",
+      "keyint_frames": 30,
+      "keyint_seconds": 2.0,
+      "segment_target_seconds": 60,
+      "segment_actual_seconds_from_list": [
+        60.133,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0
+      ],
+      "segment_actual_seconds_from_frames": [
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0,
+        60.0
+      ],
+      "segment_first_frame_pts_s": [
+        0.133008,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_segments": 10,
+      "segment_bytes_total": 72720424,
+      "recorded_seconds": 600.0,
+      "bitrate_kbps": 969.6,
+      "segment_frames": [
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900
+      ],
+      "frames_total": 9000,
+      "record_wall_clock_s": 5.09,
+      "record_started_unix": 1796707683.065579,
+      "keyframe_interval_measured_s": {
+        "median": 2.0,
+        "min": 2.0,
+        "max": 2.0
+      },
+      "content_decoder_selfcheck": {
+        "segments_checked": 10,
+        "frames_checked": 9000,
+        "non_consecutive_frames": 0,
+        "ambiguous_bytes": 0,
+        "global_coverage_exact": true
+      },
+      "segment_list_start_minus_real_picture_start_s": [
+        0.0,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333
+      ],
+      "segment_real_picture_start_s": [
+        0.0,
+        60.0,
+        120.0,
+        180.0,
+        240.0,
+        300.0,
+        360.0,
+        420.0,
+        480.0,
+        540.0
+      ],
+      "segment_span_check": {
+        "copy": {
+          "clips_checked": 8,
+          "clips_that_really_crossed_the_boundary": 7,
+          "clips_with_a_seam_defect": 0,
+          "clips_with_a_tail_truncation_hole": 2,
+          "tail_guard_frames": 3,
+          "per_clip": [
+            {
+              "clip": "c03_copy.mp4",
+              "requested_abs_s": 55.752,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                810,
+                961
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 900,
+              "frames_from_earlier_segment": 90,
+              "frames_from_later_segment": 62,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c04_copy.mp4",
+              "requested_abs_s": 56.066667,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                840,
+                992
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 900,
+              "frames_from_earlier_segment": 60,
+              "frames_from_later_segment": 92,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    990,
+                    992
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c06_copy.mp4",
+              "requested_abs_s": 112.312,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                1680,
+                1831
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 1800,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c09_copy.mp4",
+              "requested_abs_s": 172.705,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                2580,
+                2731
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 2700,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c10_copy.mp4",
+              "requested_abs_s": 174.066667,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                2610,
+                2761
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 2700,
+              "frames_from_earlier_segment": 90,
+              "frames_from_later_segment": 62,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c12_copy.mp4",
+              "requested_abs_s": 230.881,
+              "frames_decoded": 150,
+              "source_frame_range": [
+                3450,
+                3599
+              ],
+              "frames_spanned_by_that_range": 150,
+              "boundary_frame_index": 3600,
+              "frames_from_earlier_segment": 150,
+              "frames_from_later_segment": 0,
+              "clip_actually_reached_the_boundary": false,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 150
+            },
+            {
+              "clip": "c15_copy.mp4",
+              "requested_abs_s": 296.242,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                4440,
+                4592
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 4500,
+              "frames_from_earlier_segment": 60,
+              "frames_from_later_segment": 92,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    4590,
+                    4592
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c18_copy.mp4",
+              "requested_abs_s": 473.54,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                7080,
+                7231
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 7200,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            }
+          ]
+        },
+        "reenc": {
+          "clips_checked": 8,
+          "clips_that_really_crossed_the_boundary": 8,
+          "clips_with_a_seam_defect": 0,
+          "clips_with_a_tail_truncation_hole": 1,
+          "tail_guard_frames": 3,
+          "per_clip": [
+            {
+              "clip": "c03_reenc.mp4",
+              "requested_abs_s": 55.752,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                837,
+                988
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 900,
+              "frames_from_earlier_segment": 63,
+              "frames_from_later_segment": 89,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c04_reenc.mp4",
+              "requested_abs_s": 56.066667,
+              "frames_decoded": 153,
+              "source_frame_range": [
+                841,
+                994
+              ],
+              "frames_spanned_by_that_range": 154,
+              "boundary_frame_index": 900,
+              "frames_from_earlier_segment": 59,
+              "frames_from_later_segment": 94,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    992,
+                    994
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 153
+            },
+            {
+              "clip": "c06_reenc.mp4",
+              "requested_abs_s": 112.312,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                1685,
+                1836
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 1800,
+              "frames_from_earlier_segment": 115,
+              "frames_from_later_segment": 37,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c09_reenc.mp4",
+              "requested_abs_s": 172.705,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                2591,
+                2742
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 2700,
+              "frames_from_earlier_segment": 109,
+              "frames_from_later_segment": 43,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c10_reenc.mp4",
+              "requested_abs_s": 174.066667,
+              "frames_decoded": 153,
+              "source_frame_range": [
+                2611,
+                2763
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 2700,
+              "frames_from_earlier_segment": 89,
+              "frames_from_later_segment": 64,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 153
+            },
+            {
+              "clip": "c12_reenc.mp4",
+              "requested_abs_s": 230.881,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                3464,
+                3615
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 3600,
+              "frames_from_earlier_segment": 136,
+              "frames_from_later_segment": 16,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c15_reenc.mp4",
+              "requested_abs_s": 296.242,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                4444,
+                4595
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 4500,
+              "frames_from_earlier_segment": 56,
+              "frames_from_later_segment": 96,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c18_reenc.mp4",
+              "requested_abs_s": 473.54,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                7104,
+                7255
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 7200,
+              "frames_from_earlier_segment": 96,
+              "frames_from_later_segment": 56,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            }
+          ]
+        }
+      },
+      "pitfall_ss_before_concat_input": {
+        "command": "/opt/homebrew/bin/ffmpeg -nostdin -hide_banner -loglevel error -y -f concat -safe 0 -ss 55.752000 -i /tmp/clipcut/keyint30/cuts/c03_ssconcat_list.txt -t 10 -c copy /tmp/clipcut/keyint30/cuts/c03_copy_ssconcat.mp4",
+        "requested_local_offset_s": 55.752,
+        "content_first_frame_index": 30,
+        "content_abs_start_s": 2.0,
+        "requested_abs_s": 55.752,
+        "correct_abs_start_would_be_s": 55.752
+      }
+    },
+    {
+      "label": "keyint120",
+      "keyint_frames": 120,
+      "keyint_seconds": 8.0,
+      "segment_target_seconds": 60,
+      "segment_actual_seconds_from_list": [
+        64.133,
+        56.0,
+        64.0,
+        56.0,
+        64.0,
+        56.0,
+        64.0,
+        56.0,
+        64.0,
+        56.0
+      ],
+      "segment_actual_seconds_from_frames": [
+        64.0,
+        56.0,
+        64.0,
+        56.0,
+        64.0,
+        56.0,
+        64.0,
+        56.0,
+        64.0,
+        56.0
+      ],
+      "segment_first_frame_pts_s": [
+        0.133008,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_segments": 10,
+      "segment_bytes_total": 70912312,
+      "recorded_seconds": 600.0,
+      "bitrate_kbps": 945.5,
+      "segment_frames": [
+        960,
+        840,
+        960,
+        840,
+        960,
+        840,
+        960,
+        840,
+        960,
+        840
+      ],
+      "frames_total": 9000,
+      "record_wall_clock_s": 5.13,
+      "record_started_unix": 1796707709.6432052,
+      "keyframe_interval_measured_s": {
+        "median": 8.0,
+        "min": 8.0,
+        "max": 8.0
+      },
+      "content_decoder_selfcheck": {
+        "segments_checked": 10,
+        "frames_checked": 9000,
+        "non_consecutive_frames": 0,
+        "ambiguous_bytes": 0,
+        "global_coverage_exact": true
+      },
+      "segment_list_start_minus_real_picture_start_s": [
+        0.0,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333,
+        0.133333
+      ],
+      "segment_real_picture_start_s": [
+        0.0,
+        64.0,
+        120.0,
+        184.0,
+        240.0,
+        304.0,
+        360.0,
+        424.0,
+        480.0,
+        544.0
+      ],
+      "segment_span_check": {
+        "copy": {
+          "clips_checked": 9,
+          "clips_that_really_crossed_the_boundary": 9,
+          "clips_with_a_seam_defect": 0,
+          "clips_with_a_tail_truncation_hole": 6,
+          "tail_guard_frames": 3,
+          "per_clip": [
+            {
+              "clip": "c03_copy.mp4",
+              "requested_abs_s": 62.215,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                840,
+                992
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 960,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    990,
+                    992
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c04_copy.mp4",
+              "requested_abs_s": 63.933333,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                840,
+                992
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 960,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    990,
+                    992
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c06_copy.mp4",
+              "requested_abs_s": 113.03,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                1680,
+                1831
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 1800,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c08_copy.mp4",
+              "requested_abs_s": 182.008,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                2640,
+                2792
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 2760,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    2790,
+                    2792
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c13_copy.mp4",
+              "requested_abs_s": 233.135,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                3480,
+                3631
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 3600,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c14_copy.mp4",
+              "requested_abs_s": 233.904,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                3480,
+                3631
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 3600,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c16_copy.mp4",
+              "requested_abs_s": 299.744,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                4440,
+                4592
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 4560,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    4590,
+                    4592
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c17_copy.mp4",
+              "requested_abs_s": 303.933333,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                4440,
+                4592
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 4560,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    4590,
+                    4592
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c20_copy.mp4",
+              "requested_abs_s": 536.066667,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                8040,
+                8192
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 8160,
+              "frames_from_earlier_segment": 120,
+              "frames_from_later_segment": 32,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    8190,
+                    8192
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            }
+          ]
+        },
+        "reenc": {
+          "clips_checked": 9,
+          "clips_that_really_crossed_the_boundary": 9,
+          "clips_with_a_seam_defect": 0,
+          "clips_with_a_tail_truncation_hole": 3,
+          "tail_guard_frames": 3,
+          "per_clip": [
+            {
+              "clip": "c03_reenc.mp4",
+              "requested_abs_s": 62.215,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                934,
+                1087
+              ],
+              "frames_spanned_by_that_range": 154,
+              "boundary_frame_index": 960,
+              "frames_from_earlier_segment": 26,
+              "frames_from_later_segment": 126,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 2,
+                  "between_source_frames": [
+                    1084,
+                    1087
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c04_reenc.mp4",
+              "requested_abs_s": 63.933333,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                959,
+                1110
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 960,
+              "frames_from_earlier_segment": 1,
+              "frames_from_later_segment": 151,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c06_reenc.mp4",
+              "requested_abs_s": 113.03,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                1696,
+                1848
+              ],
+              "frames_spanned_by_that_range": 153,
+              "boundary_frame_index": 1800,
+              "frames_from_earlier_segment": 104,
+              "frames_from_later_segment": 48,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    1846,
+                    1848
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c08_reenc.mp4",
+              "requested_abs_s": 182.008,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                2731,
+                2882
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 2760,
+              "frames_from_earlier_segment": 29,
+              "frames_from_later_segment": 123,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c13_reenc.mp4",
+              "requested_abs_s": 233.135,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                3498,
+                3649
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 3600,
+              "frames_from_earlier_segment": 102,
+              "frames_from_later_segment": 50,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c14_reenc.mp4",
+              "requested_abs_s": 233.904,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                3509,
+                3660
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 3600,
+              "frames_from_earlier_segment": 91,
+              "frames_from_later_segment": 61,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c16_reenc.mp4",
+              "requested_abs_s": 299.744,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                4497,
+                4648
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 4560,
+              "frames_from_earlier_segment": 63,
+              "frames_from_later_segment": 89,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c17_reenc.mp4",
+              "requested_abs_s": 303.933333,
+              "frames_decoded": 152,
+              "source_frame_range": [
+                4559,
+                4710
+              ],
+              "frames_spanned_by_that_range": 152,
+              "boundary_frame_index": 4560,
+              "frames_from_earlier_segment": 1,
+              "frames_from_later_segment": 151,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 152
+            },
+            {
+              "clip": "c20_reenc.mp4",
+              "requested_abs_s": 536.066667,
+              "frames_decoded": 153,
+              "source_frame_range": [
+                8041,
+                8194
+              ],
+              "frames_spanned_by_that_range": 154,
+              "boundary_frame_index": 8160,
+              "frames_from_earlier_segment": 119,
+              "frames_from_later_segment": 34,
+              "clip_actually_reached_the_boundary": true,
+              "seam_anomalies": [],
+              "tail_truncation_anomalies": [
+                {
+                  "kind": "gap",
+                  "missing_frames": 1,
+                  "between_source_frames": [
+                    8192,
+                    8194
+                  ],
+                  "frames_from_clip_end": 1,
+                  "at_segment_seam": false
+                }
+              ],
+              "ambiguous_stamp_bytes": 0,
+              "timestamps_strictly_increasing": true,
+              "non_increasing_pts_pairs": [],
+              "n_timestamps": 153
+            }
+          ]
+        }
+      },
+      "pitfall_ss_before_concat_input": {
+        "command": "/opt/homebrew/bin/ffmpeg -nostdin -hide_banner -loglevel error -y -f concat -safe 0 -ss 62.215000 -i /tmp/clipcut/keyint120/cuts/c03_ssconcat_list.txt -t 10 -c copy /tmp/clipcut/keyint120/cuts/c03_copy_ssconcat.mp4",
+        "requested_local_offset_s": 62.215,
+        "content_first_frame_index": 120,
+        "content_abs_start_s": 8.0,
+        "requested_abs_s": 62.215,
+        "correct_abs_start_would_be_s": 62.215
+      }
+    }
+  ],
+  "summary": [
+    {
+      "keyint_frames": 30,
+      "keyint_seconds": 2.0,
+      "method": "copy",
+      "measured_by": "content",
+      "n": 22,
+      "min_error_s": -1.993,
+      "median_error_s": -0.9215,
+      "max_error_s": -0.066667,
+      "mean_error_s": -0.938258,
+      "n_positive_late": 0,
+      "n_negative_early": 22,
+      "n_zero": 0,
+      "max_abs_error_s": 1.993,
+      "mean_wall_clock_s": 0.0184,
+      "max_wall_clock_s": 0.0228,
+      "mean_output_bytes": 1324096,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 30,
+      "keyint_seconds": 2.0,
+      "method": "copy",
+      "measured_by": "metadata",
+      "n": 22,
+      "min_error_s": -1.993,
+      "median_error_s": -0.9215,
+      "max_error_s": -0.066667,
+      "mean_error_s": -0.938258,
+      "n_positive_late": 0,
+      "n_negative_early": 22,
+      "n_zero": 0,
+      "max_abs_error_s": 1.993,
+      "mean_wall_clock_s": 0.0184,
+      "max_wall_clock_s": 0.0228,
+      "mean_output_bytes": 1324096,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 30,
+      "keyint_seconds": 2.0,
+      "method": "copy",
+      "measured_by": "played",
+      "n": 22,
+      "min_error_s": -1.752,
+      "median_error_s": 0.0,
+      "max_error_s": 0.053333,
+      "mean_error_s": -0.244318,
+      "n_positive_late": 7,
+      "n_negative_early": 8,
+      "n_zero": 7,
+      "max_abs_error_s": 1.752,
+      "mean_wall_clock_s": 0.0184,
+      "max_wall_clock_s": 0.0228,
+      "mean_output_bytes": 1324096,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 30,
+      "keyint_seconds": 2.0,
+      "method": "reenc",
+      "measured_by": "content",
+      "n": 22,
+      "min_error_s": 0.0,
+      "median_error_s": 0.0098335,
+      "max_error_s": 0.06,
+      "mean_error_s": 0.019318,
+      "n_positive_late": 13,
+      "n_negative_early": 0,
+      "n_zero": 9,
+      "max_abs_error_s": 0.06,
+      "mean_wall_clock_s": 0.078,
+      "max_wall_clock_s": 0.0892,
+      "mean_output_bytes": 1229498,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 30,
+      "keyint_seconds": 2.0,
+      "method": "reenc",
+      "measured_by": "metadata",
+      "n": 22,
+      "min_error_s": 0.0,
+      "median_error_s": 0.0098335,
+      "max_error_s": 0.06,
+      "mean_error_s": 0.019318,
+      "n_positive_late": 13,
+      "n_negative_early": 0,
+      "n_zero": 9,
+      "max_abs_error_s": 0.06,
+      "mean_wall_clock_s": 0.078,
+      "max_wall_clock_s": 0.0892,
+      "mean_output_bytes": 1229498,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 30,
+      "keyint_seconds": 2.0,
+      "method": "reenc",
+      "measured_by": "played",
+      "n": 22,
+      "min_error_s": 0.0,
+      "median_error_s": 0.0098335,
+      "max_error_s": 0.06,
+      "mean_error_s": 0.019318,
+      "n_positive_late": 13,
+      "n_negative_early": 0,
+      "n_zero": 9,
+      "max_abs_error_s": 0.06,
+      "mean_wall_clock_s": 0.078,
+      "max_wall_clock_s": 0.0892,
+      "mean_output_bytes": 1229498,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 120,
+      "keyint_seconds": 8.0,
+      "method": "copy",
+      "measured_by": "content",
+      "n": 22,
+      "min_error_s": -7.933333,
+      "median_error_s": -2.824,
+      "max_error_s": -0.066667,
+      "mean_error_s": -3.525303,
+      "n_positive_late": 0,
+      "n_negative_early": 22,
+      "n_zero": 0,
+      "max_abs_error_s": 7.933333,
+      "mean_wall_clock_s": 0.0195,
+      "max_wall_clock_s": 0.0229,
+      "mean_output_bytes": 1426549,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 120,
+      "keyint_seconds": 8.0,
+      "method": "copy",
+      "measured_by": "metadata",
+      "n": 22,
+      "min_error_s": -7.933333,
+      "median_error_s": -2.824,
+      "max_error_s": -0.066667,
+      "mean_error_s": -3.525303,
+      "n_positive_late": 0,
+      "n_negative_early": 22,
+      "n_zero": 0,
+      "max_abs_error_s": 7.933333,
+      "mean_wall_clock_s": 0.0195,
+      "max_wall_clock_s": 0.0229,
+      "mean_output_bytes": 1426549,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 120,
+      "keyint_seconds": 8.0,
+      "method": "copy",
+      "measured_by": "played",
+      "n": 22,
+      "min_error_s": -7.933333,
+      "median_error_s": 0.0,
+      "max_error_s": 0.055667,
+      "mean_error_s": -1.625303,
+      "n_positive_late": 7,
+      "n_negative_early": 9,
+      "n_zero": 6,
+      "max_abs_error_s": 7.933333,
+      "mean_wall_clock_s": 0.0195,
+      "max_wall_clock_s": 0.0229,
+      "mean_output_bytes": 1426549,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 120,
+      "keyint_seconds": 8.0,
+      "method": "reenc",
+      "measured_by": "content",
+      "n": 22,
+      "min_error_s": -0.0,
+      "median_error_s": 0.0101665,
+      "max_error_s": 0.065,
+      "mean_error_s": 0.023182,
+      "n_positive_late": 13,
+      "n_negative_early": 0,
+      "n_zero": 9,
+      "max_abs_error_s": 0.065,
+      "mean_wall_clock_s": 0.1134,
+      "max_wall_clock_s": 0.1387,
+      "mean_output_bytes": 1149146,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 120,
+      "keyint_seconds": 8.0,
+      "method": "reenc",
+      "measured_by": "metadata",
+      "n": 22,
+      "min_error_s": -0.0,
+      "median_error_s": 0.0101665,
+      "max_error_s": 0.065,
+      "mean_error_s": 0.023182,
+      "n_positive_late": 13,
+      "n_negative_early": 0,
+      "n_zero": 9,
+      "max_abs_error_s": 0.065,
+      "mean_wall_clock_s": 0.1134,
+      "max_wall_clock_s": 0.1387,
+      "mean_output_bytes": 1149146,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    },
+    {
+      "keyint_frames": 120,
+      "keyint_seconds": 8.0,
+      "method": "reenc",
+      "measured_by": "played",
+      "n": 22,
+      "min_error_s": -0.0,
+      "median_error_s": 0.0101665,
+      "max_error_s": 0.065,
+      "mean_error_s": 0.023182,
+      "n_positive_late": 13,
+      "n_negative_early": 0,
+      "n_zero": 9,
+      "max_abs_error_s": 0.065,
+      "mean_wall_clock_s": 0.1134,
+      "max_wall_clock_s": 0.1387,
+      "mean_output_bytes": 1149146,
+      "m1_m2_disagreements": 0,
+      "max_m1_m2_gap_s": 0.0
+    }
+  ]
+}

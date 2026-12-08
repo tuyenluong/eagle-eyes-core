@@ -1,0 +1,1 @@
+{"description":"A burst of valid events with no pacing.","burst":true,"steps":[{"mutation":"none","count":200}]}

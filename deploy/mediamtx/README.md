@@ -29,3 +29,21 @@ GitHub releases: `https://github.com/bluenviron/mediamtx/releases/download/v1.22
 | Recording | none (the recorder is a separate `-c copy` ffmpeg reader) | Same, reading over loopback |
 | Run mode | foreground script | Windows service with restart-on-failure, log rotation, config under version control |
 | Load | 9 streams, about 1 Mbps each | Sized per Hardware Sizing (main about 4 Mbps, sub about 1 Mbps, third about 1.5 Mbps per camera) |
+
+---
+
+## What is implemented (MediaMTX deployment and path control card)
+
+- `mediamtx.yml`: the committed, credential-free service config. API on `127.0.0.1:9997` only, RTSP over TCP on `:8554`, every other protocol off, nobody may publish, paths are NOT listed (the backend owns them).
+- `install-windows.ps1`: registers a start-at-boot scheduled task (SYSTEM, restart on failure). **Untested: never run on Windows.**
+- Backend: `src/EagleEyes.Service/MediaServer/` (`MediaMtxClient` is the `IMediaServerControl` over REST, `PathReconciler` + `MediaServerReconcileService` reconcile at startup and every 30 s, `/health/media` reports MediaMTX reachability and per-path readiness).
+- Run locally (macOS): `cd "$(mktemp -d)" && <repo>/.tools/mediamtx/v1.22.1/darwin_arm64/mediamtx <repo>/deploy/mediamtx/mediamtx.yml` (run from a scratch directory, MediaMTX may drop files in its working directory).
+
+## Cameras and credentials
+
+Committed `appsettings.json` holds a camera's `SourceUrl` WITHOUT credentials, for example `rtsp://192.168.1.50/stream1`. The backend refuses a `SourceUrl` containing `user:pass@`.
+Credentials come from configuration keys `CameraCredentials:<camera id>:Username` and `...:Password`, supplied by:
+- environment variables, `CameraCredentials__cam01__Username` / `CameraCredentials__cam01__Password` (on Windows set them as machine variables or in the service's registry `Environment` value), or
+- `dotnet user-secrets set "CameraCredentials:cam01:Username" "..."` in development (the project has a `UserSecretsId`).
+
+MediaMTX returns credentials redacted from its API, so a changed password with an unchanged URL is not detected by reconcile; remove and re-add the path to apply it.

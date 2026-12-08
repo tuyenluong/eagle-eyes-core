@@ -1,0 +1,49 @@
+# MediaMTX configuration for the Eagle-Eyes VMS PC. Pinned to MediaMTX v1.22.1.
+# Camera paths are NOT listed here: the backend adds and removes them over the REST API
+# (src/EagleEyes.Service/MediaServer), and reconciles them against its own configuration.
+# Camera credentials never appear in this file; they live only in the backend's environment.
+
+logLevel: info
+logDestinations: [stdout]
+
+# REST API: loopback only. Reachable by nothing but processes on this PC.
+api: yes
+apiAddress: 127.0.0.1:9997
+metrics: no
+pprof: no
+playback: no
+
+# Consumers (recorder, VMS Client, AI server) read RTSP over TCP. Camera side is TCP too.
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+moq: no
+
+# Auth: the API is open to loopback only; reading is open to anyone who can reach the RTSP port
+# (restrict that port with the firewall); nobody can publish, because MediaMTX pulls cameras itself.
+authMethod: internal
+authInternalUsers:
+  - user: any
+    ips: [127.0.0.1, ::1]
+    permissions:
+      - action: api
+      - action: read
+  - user: any
+    ips: []
+    permissions:
+      - action: read
+
+pathDefaults:
+  source: publisher
+  rtspTransport: tcp
+  sourceOnDemand: no
+  # Static sources are retried by MediaMTX every few seconds when the camera drops;
+  # sourceOnDemand paths close this long after the last reader leaves.
+  sourceOnDemandStartTimeout: 10s
+  sourceOnDemandCloseAfter: 10s
+
+paths: {}

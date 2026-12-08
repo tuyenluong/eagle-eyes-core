@@ -3,4 +3,10 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" />
+    <PackageReference Include="Google.Protobuf" />
+    <ProjectReference Include="..\..\src\EagleEyes.Contracts\EagleEyes.Contracts.csproj" />
+    <None Include="scenarios\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="scenarios" />
+  </ItemGroup>
 </Project>

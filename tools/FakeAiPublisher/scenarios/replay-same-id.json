@@ -1,0 +1,1 @@
+{"description":"One valid event, then the same event_id sent three more times, byte-identical, to prove consumer idempotence.","steps":[{"mutation":"none","count":1},{"mutation":"replay","count":3}]}

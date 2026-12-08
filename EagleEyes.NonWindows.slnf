@@ -8,7 +8,8 @@
       "src\\EagleEyes.Service\\EagleEyes.Service.csproj",
       "tools\\FakeAiPublisher\\FakeAiPublisher.csproj",
       "tests\\EagleEyes.Core.Tests\\EagleEyes.Core.Tests.csproj",
-      "tests\\EagleEyes.Service.Tests\\EagleEyes.Service.Tests.csproj"
+      "tests\\EagleEyes.Service.Tests\\EagleEyes.Service.Tests.csproj",
+      "tests\\EagleEyes.Data.Tests\\EagleEyes.Data.Tests.csproj"
     ]
   }
 }

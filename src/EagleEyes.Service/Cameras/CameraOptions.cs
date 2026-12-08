@@ -24,4 +24,10 @@ public sealed class CameraEntry
 
     /// <summary>Whether the camera is active.</summary>
     public bool Enabled { get; set; }
+
+    /// <summary>RTSP URL on the camera without credentials, for example rtsp://host/stream1. Credentials come from CameraCredentials:{Id}:Username/Password.</summary>
+    public string? SourceUrl { get; set; }
+
+    /// <summary>Pull only while something reads the path. Leave false for streams that are recorded.</summary>
+    public bool SourceOnDemand { get; set; }
 }

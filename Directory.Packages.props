@@ -8,6 +8,9 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- gRPC. Grpc.Tools is build-only and generates both client and server stubs in
          EagleEyes.Contracts; the service adds Grpc.AspNetCore, the client Grpc.Net.ClientFactory. -->
@@ -18,6 +21,7 @@
     <PackageVersion Include="Grpc.Net.ClientFactory" Version="2.85.0" />
     <!-- MQTT, the event bus between the AI provider and us (D6). -->
     <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
+    <PackageVersion Include="MQTTnet.Server" Version="5.2.0.1603" />
     <!-- Client. CommunityToolkit.Mvvm instead of hand-rolled MVVM base classes. -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>

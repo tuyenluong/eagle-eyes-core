@@ -5,7 +5,9 @@ namespace EagleEyes.Service.Cameras;
 /// <param name="DisplayName">Human-readable name.</param>
 /// <param name="StreamPath">Media server (MediaMTX) path, for example "cam01".</param>
 /// <param name="Enabled">Whether the camera is active.</param>
-public sealed record CameraInfo(string Id, string DisplayName, string StreamPath, bool Enabled);
+/// <param name="SourceUrl">RTSP URL on the camera, WITHOUT credentials; null when not wired to the media server.</param>
+/// <param name="SourceOnDemand">Pull only while read. False for main streams, which are recorded 24/7.</param>
+public sealed record CameraInfo(string Id, string DisplayName, string StreamPath, bool Enabled, Uri? SourceUrl = null, bool SourceOnDemand = false);
 
 /// <summary>
 /// Source of the camera list. The POC reads configuration; a later card replaces the

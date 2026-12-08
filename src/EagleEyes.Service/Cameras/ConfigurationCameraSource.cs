@@ -9,7 +9,8 @@ public sealed class ConfigurationCameraSource(IOptionsMonitor<CameraOptions> opt
     public Task<IReadOnlyList<CameraInfo>> ListAsync(CancellationToken cancellationToken)
     {
         IReadOnlyList<CameraInfo> result = options.CurrentValue.Items
-            .Select(c => new CameraInfo(c.Id, c.DisplayName, c.StreamPath, c.Enabled))
+            .Select(c => new CameraInfo(c.Id, c.DisplayName, c.StreamPath, c.Enabled,
+                Uri.TryCreate(c.SourceUrl, UriKind.Absolute, out var u) ? u : null, c.SourceOnDemand))
             .ToList();
         return Task.FromResult(result);
     }

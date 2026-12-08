@@ -1,0 +1,85 @@
+ffmpeg: ffmpeg version 8.1.2 Copyright (c) 2000-2026 the FFmpeg developers
+config: 960x540 @15 fps, crf 23 preset veryfast, recording 600 s, segments 60 s, clips 10 s
+keyframe intervals under test (frames): [30, 120]
+[keyint30] building looped sample ...
+[keyint30] recording 600 s into 60 s segments ...
+[keyint30] 10 segments, 72.7 MB total, record wall-clock 5.1 s
+[keyint30] self-checking the content decoder on every segment ...
+[keyint30] self-check: 9000 frames, 0 non-consecutive, 0 ambiguous bytes, global coverage exact=True
+[keyint30] segment_list start minus real picture start, per segment: [0.0, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333]
+[keyint30] cut 1/22 (just_before_kf) done
+[keyint30] cut 2/22 (just_after_kf) done
+[keyint30] cut 3/22 (just_before_kf) done
+[keyint30] cut 4/22 (crosses_boundary) done
+[keyint30] cut 5/22 (just_after_kf) done
+[keyint30] cut 6/22 (random) done
+[keyint30] cut 7/22 (crosses_boundary) done
+[keyint30] cut 8/22 (random) done
+[keyint30] cut 9/22 (random) done
+[keyint30] cut 10/22 (crosses_boundary) done
+[keyint30] cut 11/22 (just_after_kf) done
+[keyint30] cut 12/22 (random) done
+[keyint30] cut 13/22 (crosses_boundary) done
+[keyint30] cut 14/22 (just_after_kf) done
+[keyint30] cut 15/22 (random) done
+[keyint30] cut 16/22 (crosses_boundary) done
+[keyint30] cut 17/22 (just_before_kf) done
+[keyint30] cut 18/22 (random) done
+[keyint30] cut 19/22 (random) done
+[keyint30] cut 20/22 (random) done
+[keyint30] cut 21/22 (just_before_kf) done
+[keyint30] cut 22/22 (just_after_kf) done
+[keyint30] boundary-spanning copy: 8 clips, 7 really crossed the boundary, 0 with a SEAM defect, 2 with a tail-truncation hole
+[keyint30] boundary-spanning reenc: 8 clips, 8 really crossed the boundary, 0 with a SEAM defect, 1 with a tail-truncation hole
+[keyint120] building looped sample ...
+[keyint120] recording 600 s into 60 s segments ...
+[keyint120] 10 segments, 70.9 MB total, record wall-clock 5.1 s
+[keyint120] self-checking the content decoder on every segment ...
+[keyint120] self-check: 9000 frames, 0 non-consecutive, 0 ambiguous bytes, global coverage exact=True
+[keyint120] segment_list start minus real picture start, per segment: [0.0, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333, 0.133333]
+[keyint120] cut 1/22 (random) done
+[keyint120] cut 2/22 (random) done
+[keyint120] cut 3/22 (just_after_kf) done
+[keyint120] cut 4/22 (crosses_boundary) done
+[keyint120] cut 5/22 (just_before_kf) done
+[keyint120] cut 6/22 (just_after_kf) done
+[keyint120] cut 7/22 (crosses_boundary) done
+[keyint120] cut 8/22 (random) done
+[keyint120] cut 9/22 (crosses_boundary) done
+[keyint120] cut 10/22 (random) done
+[keyint120] cut 11/22 (random) done
+[keyint120] cut 12/22 (just_before_kf) done
+[keyint120] cut 13/22 (just_after_kf) done
+[keyint120] cut 14/22 (random) done
+[keyint120] cut 15/22 (crosses_boundary) done
+[keyint120] cut 16/22 (random) done
+[keyint120] cut 17/22 (crosses_boundary) done
+[keyint120] cut 18/22 (just_before_kf) done
+[keyint120] cut 19/22 (random) done
+[keyint120] cut 20/22 (just_after_kf) done
+[keyint120] cut 21/22 (just_after_kf) done
+[keyint120] cut 22/22 (just_before_kf) done
+[keyint120] boundary-spanning copy: 9 clips, 9 really crossed the boundary, 0 with a SEAM defect, 6 with a tail-truncation hole
+[keyint120] boundary-spanning reenc: 9 clips, 9 really crossed the boundary, 0 with a SEAM defect, 3 with a tail-truncation hole
+
+=== SUMMARY (error = actual_start - requested_start; negative = starts EARLY, positive = starts LATE) ===
+keyint= 30 (2.00s) copy  by content   n=22  min=-1.9930  median=-0.9215  max=-0.0667  late=0 early=22 exact=0  wall=0.018s(mean) 0.023s(max)
+keyint= 30 (2.00s) copy  by metadata  n=22  min=-1.9930  median=-0.9215  max=-0.0667  late=0 early=22 exact=0  wall=0.018s(mean) 0.023s(max)
+keyint= 30 (2.00s) copy  by played    n=22  min=-1.7520  median=+0.0000  max=+0.0533  late=7 early=8 exact=7  wall=0.018s(mean) 0.023s(max)
+keyint= 30 (2.00s) reenc by content   n=22  min=+0.0000  median=+0.0098  max=+0.0600  late=13 early=0 exact=9  wall=0.078s(mean) 0.089s(max)
+keyint= 30 (2.00s) reenc by metadata  n=22  min=+0.0000  median=+0.0098  max=+0.0600  late=13 early=0 exact=9  wall=0.078s(mean) 0.089s(max)
+keyint= 30 (2.00s) reenc by played    n=22  min=+0.0000  median=+0.0098  max=+0.0600  late=13 early=0 exact=9  wall=0.078s(mean) 0.089s(max)
+keyint=120 (8.00s) copy  by content   n=22  min=-7.9333  median=-2.8240  max=-0.0667  late=0 early=22 exact=0  wall=0.019s(mean) 0.023s(max)
+keyint=120 (8.00s) copy  by metadata  n=22  min=-7.9333  median=-2.8240  max=-0.0667  late=0 early=22 exact=0  wall=0.019s(mean) 0.023s(max)
+keyint=120 (8.00s) copy  by played    n=22  min=-7.9333  median=+0.0000  max=+0.0557  late=7 early=9 exact=6  wall=0.019s(mean) 0.023s(max)
+keyint=120 (8.00s) reenc by content   n=22  min=-0.0000  median=+0.0102  max=+0.0650  late=13 early=0 exact=9  wall=0.113s(mean) 0.139s(max)
+keyint=120 (8.00s) reenc by metadata  n=22  min=-0.0000  median=+0.0102  max=+0.0650  late=13 early=0 exact=9  wall=0.113s(mean) 0.139s(max)
+keyint=120 (8.00s) reenc by played    n=22  min=-0.0000  median=+0.0102  max=+0.0650  late=13 early=0 exact=9  wall=0.113s(mean) 0.139s(max)
+agreement keyint=30 copy : M1 (ffprobe keyframe table) vs M2 (pixels) disagree on 0/22 cuts, largest gap 0.000000 s
+agreement keyint=30 reenc: M1 (ffprobe keyframe table) vs M2 (pixels) disagree on 0/22 cuts, largest gap 0.000000 s
+agreement keyint=120 copy : M1 (ffprobe keyframe table) vs M2 (pixels) disagree on 0/22 cuts, largest gap 0.000000 s
+agreement keyint=120 reenc: M1 (ffprobe keyframe table) vs M2 (pixels) disagree on 0/22 cuts, largest gap 0.000000 s
+storage keyint=30 (2.00s): 72.7 MB for 600.0 s = 969.6 kbps, segments [60.0] s
+storage keyint=120 (8.00s): 70.9 MB for 600.0 s = 945.5 kbps, segments [56.0, 64.0] s
+
+wrote: results.csv, meta.json, measurements.log, run.log in tools/Bench/clip-cut

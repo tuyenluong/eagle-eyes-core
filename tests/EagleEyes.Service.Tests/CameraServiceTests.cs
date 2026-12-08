@@ -31,7 +31,7 @@ public sealed class CameraServiceTests : IAsyncLifetime
         // Port 0 = pick a free port; everything else comes from the real appsettings.json.
         // Plaintext HTTP/2 (gRPC) and HTTP/1.1 cannot share one port, hence two endpoints.
         _app = EagleEyesHost.Build(
-            ["--Kestrel:Endpoints:Grpc:Url=http://127.0.0.1:0", "--Kestrel:Endpoints:Health:Url=http://127.0.0.1:0"],
+            ["--Kestrel:Endpoints:Grpc:Url=http://127.0.0.1:0", "--Kestrel:Endpoints:Health:Url=http://127.0.0.1:0", "--MediaServer:ReconcileEnabled=false"],
             configure);
         await _app.StartAsync();
         var server = _app.Services.GetRequiredService<IServer>();
