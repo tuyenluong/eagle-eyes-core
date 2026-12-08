@@ -6,7 +6,7 @@
   <ItemGroup>
     <PackageReference Include="MQTTnet" />
     <PackageReference Include="Google.Protobuf" />
-    <ProjectReference Include="..\..\src\EagleEyes.Contracts\EagleEyes.Contracts.csproj" />
+    <ProjectReference Include="..\..\backend\EagleEyes.Contracts\EagleEyes.Contracts.csproj" />
     <None Include="scenarios\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="scenarios" />
   </ItemGroup>
 </Project>

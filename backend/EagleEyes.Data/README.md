@@ -22,7 +22,7 @@ snapshots, retention_policies. SQLite now, PostgreSQL later (D10).
 Build (on a machine with the SDK; the repo pins the tool in `.config/dotnet-tools.json`):
 
     dotnet tool restore
-    dotnet ef migrations bundle --project src/EagleEyes.Data --self-contained -r win-x64 --output efbundle.exe --force
+    dotnet ef migrations bundle --project backend/EagleEyes.Data --self-contained -r win-x64 --output efbundle.exe --force
 
 Apply (no SDK, no runtime needed because the bundle is self-contained):
 

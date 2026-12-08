@@ -13,7 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="..\..\src\EagleEyes.Service\EagleEyes.Service.csproj" />
+    <ProjectReference Include="..\..\backend\EagleEyes.Service\EagleEyes.Service.csproj" />
     <!-- The fake publisher is the consumer's test input: its scenarios are the malformed and
          out-of-range payloads, so they are not written a second time here. -->
     <ProjectReference Include="..\..\tools\FakeAiPublisher\FakeAiPublisher.csproj" />

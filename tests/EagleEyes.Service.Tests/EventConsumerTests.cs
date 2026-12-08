@@ -351,7 +351,7 @@ public sealed class EventConsumerTests
         ];
         string[] adapterFiles = ["MqttAiEventSource.cs", "AiEventPayloadCodec.cs", "EventBusOptions.cs"];
 
-        var serviceDir = Path.Combine(RepoRoot(), "src", "EagleEyes.Service");
+        var serviceDir = Path.Combine(RepoRoot(), "backend", "EagleEyes.Service");
         var offenders = new List<string>();
         foreach (var file in Directory.EnumerateFiles(serviceDir, "*.cs", SearchOption.AllDirectories))
         {

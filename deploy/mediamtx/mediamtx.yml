@@ -1,6 +1,6 @@
 # MediaMTX configuration for the Eagle-Eyes VMS PC. Pinned to MediaMTX v1.22.1.
 # Camera paths are NOT listed here: the backend adds and removes them over the REST API
-# (src/EagleEyes.Service/MediaServer), and reconciles them against its own configuration.
+# (backend/EagleEyes.Service/MediaServer), and reconciles them against its own configuration.
 # Camera credentials never appear in this file; they live only in the backend's environment.
 
 logLevel: info

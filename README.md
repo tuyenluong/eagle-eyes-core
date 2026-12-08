@@ -11,11 +11,11 @@ Video management POC: a .NET backend service, a WPF client, shared contracts and
 
 | Folder | What it holds |
 |---|---|
-| `src/EagleEyes.Contracts` | `.proto` files and the shared event schema types |
-| `src/EagleEyes.Core` | Domain types and the four seam interfaces (`IAiEventSource`, `IObjectStore`, `IMediaServerControl`, `IRecorder`) |
-| `src/EagleEyes.Data` | EF Core model and migrations (placeholder `DbContext` for now) |
-| `src/EagleEyes.Service` | The backend host: console on any OS, Windows service on Windows; `GET /health` |
-| `src/EagleEyes.Client` | WPF desktop client (**Windows only**) |
+| `backend/EagleEyes.Contracts` | `.proto` files and the shared event schema types |
+| `backend/EagleEyes.Core` | Domain types and the four seam interfaces (`IAiEventSource`, `IObjectStore`, `IMediaServerControl`, `IRecorder`) |
+| `backend/EagleEyes.Data` | EF Core model and migrations |
+| `backend/EagleEyes.Service` | The backend host: console on any OS, Windows service on Windows; `GET /health` |
+| `client/EagleEyes.Client` | WPF desktop client (**Windows only**). It references Core and Contracts. Those two stay in `backend/` so there is one schema. |
 | `tools/FakeAiPublisher` | AI event simulator (stub) |
 | `tools/Bench` | Spikes and measurement scripts |
 | `tests/EagleEyes.Core.Tests` | xunit.v3 tests for Core |
@@ -49,7 +49,7 @@ dotnet test EagleEyes.NonWindows.slnf
 
 If dotnet is not on your PATH: `export PATH="$HOME/.dotnet:$PATH"`.
 
-Run the service as a console: `dotnet run --project src/EagleEyes.Service`, then `GET /health`.
+Run the service as a console: `dotnet run --project backend/EagleEyes.Service`, then `GET /health`.
 
 ### Windows
 

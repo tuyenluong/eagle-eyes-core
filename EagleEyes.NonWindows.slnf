@@ -2,10 +2,10 @@
   "solution": {
     "path": "EagleEyes.sln",
     "projects": [
-      "src\\EagleEyes.Contracts\\EagleEyes.Contracts.csproj",
-      "src\\EagleEyes.Core\\EagleEyes.Core.csproj",
-      "src\\EagleEyes.Data\\EagleEyes.Data.csproj",
-      "src\\EagleEyes.Service\\EagleEyes.Service.csproj",
+      "backend\\EagleEyes.Contracts\\EagleEyes.Contracts.csproj",
+      "backend\\EagleEyes.Core\\EagleEyes.Core.csproj",
+      "backend\\EagleEyes.Data\\EagleEyes.Data.csproj",
+      "backend\\EagleEyes.Service\\EagleEyes.Service.csproj",
       "tools\\FakeAiPublisher\\FakeAiPublisher.csproj",
       "tests\\EagleEyes.Core.Tests\\EagleEyes.Core.Tests.csproj",
       "tests\\EagleEyes.Service.Tests\\EagleEyes.Service.Tests.csproj",

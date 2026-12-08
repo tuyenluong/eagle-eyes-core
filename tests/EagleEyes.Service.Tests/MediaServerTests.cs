@@ -294,7 +294,7 @@ public sealed class MediaServerTests
     public void Committed_files_contain_no_credentials_in_urls_or_password_values()
     {
         var root = Prereq.RepoRoot();
-        var files = new[] { Path.Combine(root, "src", "EagleEyes.Service", "appsettings.json") }
+        var files = new[] { Path.Combine(root, "backend", "EagleEyes.Service", "appsettings.json") }
             .Concat(Directory.EnumerateFiles(Path.Combine(root, "deploy", "mediamtx"), "*", SearchOption.AllDirectories));
         foreach (var file in files)
         {

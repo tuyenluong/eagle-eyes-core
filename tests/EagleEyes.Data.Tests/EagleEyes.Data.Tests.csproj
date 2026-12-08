@@ -9,7 +9,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\EagleEyes.Data\EagleEyes.Data.csproj" />
-    <ProjectReference Include="..\..\src\EagleEyes.Contracts\EagleEyes.Contracts.csproj" />
+    <ProjectReference Include="..\..\backend\EagleEyes.Data\EagleEyes.Data.csproj" />
+    <ProjectReference Include="..\..\backend\EagleEyes.Contracts\EagleEyes.Contracts.csproj" />
   </ItemGroup>
 </Project>

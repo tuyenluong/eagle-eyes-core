@@ -3,15 +3,15 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Service", "src\EagleEyes.Service\EagleEyes.Service.csproj", "{4B6CB3A9-E46C-4D10-BF5D-B8F036D752F8}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Service", "backend\EagleEyes.Service\EagleEyes.Service.csproj", "{4B6CB3A9-E46C-4D10-BF5D-B8F036D752F8}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Core", "src\EagleEyes.Core\EagleEyes.Core.csproj", "{73D189FB-5338-4C75-9521-CCCAE9F5F3F1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Core", "backend\EagleEyes.Core\EagleEyes.Core.csproj", "{73D189FB-5338-4C75-9521-CCCAE9F5F3F1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Contracts", "src\EagleEyes.Contracts\EagleEyes.Contracts.csproj", "{F687C6B0-AE48-4F30-9207-6BE5056E7C39}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Contracts", "backend\EagleEyes.Contracts\EagleEyes.Contracts.csproj", "{F687C6B0-AE48-4F30-9207-6BE5056E7C39}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Data", "src\EagleEyes.Data\EagleEyes.Data.csproj", "{9E4E0AAB-77CA-4393-948E-BA1AB7BDF893}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Data", "backend\EagleEyes.Data\EagleEyes.Data.csproj", "{9E4E0AAB-77CA-4393-948E-BA1AB7BDF893}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Client", "src\EagleEyes.Client\EagleEyes.Client.csproj", "{55BF8317-A80F-47B7-8832-FABE8CC32B3E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Client", "client\EagleEyes.Client\EagleEyes.Client.csproj", "{55BF8317-A80F-47B7-8832-FABE8CC32B3E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FakeAiPublisher", "tools\FakeAiPublisher\FakeAiPublisher.csproj", "{E35C005B-3B4C-4797-B166-BCB37B780A14}"
 EndProject
@@ -21,7 +21,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Service.Tests", "tests\EagleEyes.Service.Tests\EagleEyes.Service.Tests.csproj", "{E9ABF9E3-2098-4F23-BBCB-A218CD4C4E8E}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "backend", "backend", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "client", "client", "{C4A1E8D2-6B70-4F1A-9C33-2E7B5A91D0F4}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EagleEyes.Data.Tests", "tests\EagleEyes.Data.Tests\EagleEyes.Data.Tests.csproj", "{4CCE57A3-E708-48CB-9E6B-F0D684D52F35}"
 EndProject
@@ -164,6 +166,11 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{4B6CB3A9-E46C-4D10-BF5D-B8F036D752F8} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{73D189FB-5338-4C75-9521-CCCAE9F5F3F1} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{F687C6B0-AE48-4F30-9207-6BE5056E7C39} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{9E4E0AAB-77CA-4393-948E-BA1AB7BDF893} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{55BF8317-A80F-47B7-8832-FABE8CC32B3E} = {C4A1E8D2-6B70-4F1A-9C33-2E7B5A91D0F4}
 		{E9ABF9E3-2098-4F23-BBCB-A218CD4C4E8E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{4CCE57A3-E708-48CB-9E6B-F0D684D52F35} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{BA67B70F-61FD-4508-859A-5154A4CA201F} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
