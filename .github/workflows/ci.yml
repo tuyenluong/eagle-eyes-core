@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows:
+    # The real gate: the product targets Windows, so the full solution (including the WPF client) must build.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet build EagleEyes.sln
+      - run: dotnet test --solution EagleEyes.sln --no-build
+
+  macos:
+    # Keeps day-to-day Mac work green. Excludes the Windows-only WPF client.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet build EagleEyes.NonWindows.slnf
+      - run: dotnet test EagleEyes.NonWindows.slnf --no-build

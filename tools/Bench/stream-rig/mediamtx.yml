@@ -1,0 +1,32 @@
+# MediaMTX config for the 9-stream decode test rig (NOT the production config).
+logLevel: info
+api: yes
+apiAddress: 127.0.0.1:9997
+metrics: no
+pprof: no
+playback: no
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [udp, multicast, tcp]
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+authMethod: internal
+authInternalUsers:
+  - user: any
+    ips: []
+    permissions:
+      - action: publish
+      - action: read
+      - action: api
+paths:
+  cam01: {}
+  cam02: {}
+  cam03: {}
+  cam04: {}
+  cam05: {}
+  cam06: {}
+  cam07: {}
+  cam08: {}
+  cam09: {}

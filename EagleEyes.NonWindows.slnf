@@ -1,0 +1,13 @@
+{
+  "solution": {
+    "path": "EagleEyes.sln",
+    "projects": [
+      "src\\EagleEyes.Contracts\\EagleEyes.Contracts.csproj",
+      "src\\EagleEyes.Core\\EagleEyes.Core.csproj",
+      "src\\EagleEyes.Data\\EagleEyes.Data.csproj",
+      "src\\EagleEyes.Service\\EagleEyes.Service.csproj",
+      "tools\\FakeAiPublisher\\FakeAiPublisher.csproj",
+      "tests\\EagleEyes.Core.Tests\\EagleEyes.Core.Tests.csproj"
+    ]
+  }
+}

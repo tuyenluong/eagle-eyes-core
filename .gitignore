@@ -1,0 +1,12 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+.vscode/
+*.DotSettings.user
+TestResults/
+.DS_Store
+# Downloaded binaries (MediaMTX, etc.) - never commit
+.tools/

@@ -1,0 +1,12 @@
+<Project>
+  <!-- Single source of truth for package versions. Versions come from
+       eagle-eyes-docs/secondBrain/Contents/techstack/Stack Version Baseline.md (verified 2026-12-08). -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>
