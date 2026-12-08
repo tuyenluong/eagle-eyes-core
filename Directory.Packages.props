@@ -16,6 +16,8 @@
     <PackageVersion Include="Grpc.Tools" Version="2.86.0" />
     <PackageVersion Include="Grpc.AspNetCore" Version="2.85.0" />
     <PackageVersion Include="Grpc.Net.ClientFactory" Version="2.85.0" />
+    <!-- MQTT, the event bus between the AI provider and us (D6). -->
+    <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
     <!-- Client. CommunityToolkit.Mvvm instead of hand-rolled MVVM base classes. -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>

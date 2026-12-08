@@ -7,6 +7,11 @@ option csharp_namespace = "EagleEyes.Contracts.V1";
 // The camera list the client needs before it can draw anything. Playback, events and
 // alarms are deliberately not here; they belong to the card
 // `gRPC API and playback endpoint`, which extends this package.
+//
+// THIS IS THE ONLY CAMERA LIST. The event stream and the config read live in
+// vms.proto, in this same `eagleeyes.v1` package; vms.proto deliberately does not
+// repeat camera identity. Add a camera-facing call here, never a second camera list
+// somewhere else.
 service CameraService {
   rpc ListCameras(ListCamerasRequest) returns (ListCamerasResponse);
 }

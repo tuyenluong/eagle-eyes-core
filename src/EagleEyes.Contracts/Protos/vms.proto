@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package eagleeyes.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "EagleEyes.Contracts.V1";
+
+// This file is the single structural definition of an analytics event and of the
+// effective configuration. Nothing in the solution may hand-write a second copy of
+// these shapes: the generated types ARE the contract, for gRPC (seam S12) and for the
+// MQTT event bus payload (seam S9) alike.
+//
+// THE CAMERA LIST IS NOT HERE. It lives in camera.proto as
+// `CameraService.ListCameras`, in this same `eagleeyes.v1` package. Do not declare a
+// second camera list in this file or anywhere else; extend `CameraService` instead.
+//
+// Versioning (Integration Contract, "Every seam carries a version"):
+//   * `schema_version` below versions the payload shape itself.
+//   * `module_id_version` versions the AI module that produced an event (seam S9).
+//   * `config_version` versions the effective config (seam S7).
+//   * the proto package name `eagleeyes.v1` versions this gRPC seam (seam S12).
+service VmsService {
+  // Server streaming event feed for the client (seam S12). The server pushes every
+  // event it accepts; the client reconnects with backoff and dedupes on `event_id`,
+  // because delivery is at-least-once (D6).
+  rpc StreamEvents(StreamEventsRequest) returns (stream AiEvent);
+
+  // Reads the effective configuration the AI server is being given (seam S7 payload).
+  // This is a read of config, not an edit: edits are a separate card.
+  rpc GetConfig(GetConfigRequest) returns (GetConfigResponse);
+}
+
+// ---------------------------------------------------------------------------
+// The event schema, which is the contract.
+// Integration Contract, "The event schema, which is the contract":
+//   event_id, camera_id, rule_id, module_id@version, class, zone_id,
+//   ts_utc, pts, confidence, bbox, clip_ref
+// The eleven fields below are those eleven, in that order. `schema_version` is the
+// only addition; see the versioning note above.
+// ---------------------------------------------------------------------------
+message AiEvent {
+  // Version of THIS payload shape. An unknown value is rejected, never ignored.
+  // Only `1` is understood today; see EventSchema in EagleEyes.Contracts.
+  uint32 schema_version = 1;
+
+  // Deduplication key. Delivery is at-least-once and consumers are idempotent (D6),
+  // so this must survive a retry unchanged. Required.
+  string event_id = 2;
+
+  // Camera the detection came from. Required.
+  string camera_id = 3;
+
+  // Rule that fired, when rules are evaluated on the AI side. Empty is a legitimate
+  // gap: the Integration Contract leaves open "Whether rules are evaluated on their
+  // side or ours", and a raw detection has no rule.
+  string rule_id = 4;
+
+  // The `module_id@version` of the Integration Contract, carried as the single token
+  // the note writes it as, for example "person-detector@2.3.1". Protobuf field names
+  // cannot contain '@', so the field is named `module_id_version`; the VALUE keeps the
+  // '@'. Parse it with ModuleVersion in EagleEyes.Contracts. Required: provider
+  // requirement 9, "Model and module versions are visible in every event".
+  string module_id_version = 5;
+
+  // Detected class, for example "person". Required. The class list is a provider
+  // question (Integration Contract item 12), so this stays a free string that the
+  // adapter maps.
+  string class = 6;
+
+  // Zone the detection fell in. Empty is a legitimate gap: a detection outside every
+  // configured zone still exists.
+  string zone_id = 7;
+
+  // Frame time in UTC. Required. With `pts` it places the overlay by frame time, not
+  // arrival time (D16).
+  google.protobuf.Timestamp ts_utc = 8;
+
+  // Presentation timestamp of the frame within its stream, as an offset from the start
+  // of the stream. Absent is a legitimate gap: the Integration Contract's open
+  // question "Whether we accept a provider that cannot supply `pts`" is not decided.
+  // The note does not state a timebase, so the adapter converts whatever the provider
+  // uses into this duration.
+  google.protobuf.Duration pts = 9;
+
+  // Detection confidence, 0 to 1 inclusive. Required.
+  double confidence = 10;
+
+  // Bounding box in normalised 0-1 space (D8). Absent is a legitimate gap: not every
+  // event is a box, and item 8 of the provider list says a field they cannot supply is
+  // "recorded as a gap, not quietly defaulted".
+  BoundingBox bbox = 11;
+
+  // Key of the clip or snapshot in the object store, layout `site/camera/event/clip`
+  // (D5). Empty is expected and explicitly allowed: seam S6 says a failed clip write
+  // leaves "the event still exists with an empty `clip_ref`".
+  string clip_ref = 12;
+}
+
+// Axis-aligned box in normalised 0-1 space (D8). Geometry in a vendor space, such as
+// Dahua's 0-8192 grid, is converted at the adapter by NormalizedGeometry in
+// EagleEyes.Contracts, which is the only place that conversion exists.
+message BoundingBox {
+  double left = 1;
+  double top = 2;
+  double right = 3;
+  double bottom = 4;
+}
+
+// Point in normalised 0-1 space (D8).
+message NormalizedPoint {
+  double x = 1;
+  double y = 2;
+}
+
+message StreamEventsRequest {
+  // Payload version the caller can read. The server rejects a version it does not
+  // understand instead of streaming events the caller would misread.
+  uint32 schema_version = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Config read (seam S7 payload: "cameras, geometry, rules, thresholds, per-camera fps")
+// ---------------------------------------------------------------------------
+message GetConfigRequest {
+  // Payload version the caller can read; rejected if unknown.
+  uint32 schema_version = 1;
+}
+
+message GetConfigResponse {
+  // Payload version of this message; rejected if unknown.
+  uint32 schema_version = 1;
+
+  // "An integer that only goes up" (seam S7, D7). The AI server reports back the
+  // version it is actually running in its heartbeat (seam S8).
+  uint64 config_version = 2;
+
+  // Analysis settings per camera. Camera identity and display name are NOT repeated
+  // here; they come from `CameraService.ListCameras` in camera.proto.
+  repeated CameraAnalysisConfig cameras = 3;
+}
+
+message CameraAnalysisConfig {
+  string camera_id = 1;
+
+  // "Analysis frame rate is settable per camera, not one global value" (D9, provider
+  // requirement 6).
+  double analysis_fps = 2;
+
+  repeated Zone zones = 3;
+
+  repeated Rule rules = 4;
+}
+
+message Zone {
+  string zone_id = 1;
+
+  // Polygon in normalised 0-1 space, so changing a stream's resolution does not move
+  // the zone (D8).
+  repeated NormalizedPoint polygon = 2;
+}
+
+// "Rule = zone + class + time + dwell + action" (Rules Engine note). The time window
+// and the template/override model are deliberately NOT modelled yet: the Rules Engine
+// note leaves the rule model open and the Integration Contract lists "Whether rules are
+// evaluated on their side or ours" as an open question that "changes the product shape".
+// This is the smallest rule the config read needs, and it is a known gap, not a design.
+message Rule {
+  string rule_id = 1;
+
+  // Zone the rule watches. Empty means the whole frame.
+  string zone_id = 2;
+
+  // Class the rule watches, for example "person".
+  string class = 3;
+
+  // Confidence threshold below which a detection does not fire this rule, 0 to 1.
+  double min_confidence = 4;
+
+  // How long the class must stay in the zone before the rule fires. Zero means the
+  // rule fires on the first frame.
+  google.protobuf.Duration dwell = 5;
+}
