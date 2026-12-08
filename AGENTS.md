@@ -24,6 +24,12 @@ Build, test, and the folder layout are in `README.md`. Do not copy them here.
 - **Stage finished paths by name.** `git add -A` while another agent is writing
   captures half-finished files. A subagent that was handed a slice of the work does
   not commit, push, checkout, or branch. The session does that.
+- **A commit subject is `type(scope): subject`.** `type` is `feat`, `fix`, `docs`,
+  `test`, `refactor`, `build`, `ci`, or `chore`. `scope` is the area when there is one,
+  such as `client`, `service`, `events`, or `ci`. The subject is imperative, lowercase,
+  and has no trailing period. The body says why, and it is omitted when the subject is
+  enough. The full rule, including an example, is in the vault `agent-setup/RULES.md`.
+  Commits already on `dev` stay as written.
 - **Keep a comment that states a constraint. Do not ban comments.** A comment that
   excuses a workaround gets copied by the next agent. Delete the shortcut, or replace
   the excuse with a test that fails if the shortcut comes back.
