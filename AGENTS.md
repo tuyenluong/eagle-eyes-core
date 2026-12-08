@@ -45,6 +45,8 @@ rewrite.
 - A body is a blank line later, and it says why. Skip it when the subject is the whole story.
 - No person's name, no partner, no customer, no site address, and no secret in the subject or
   the body. Write `~/`, not a home path.
+- **Do not add a Co-authored-by line for OpenBot.** No bot credit in the commit message.
+  Commits that already have the line stay as written.
 
 ```
 fix(events): compare stored timestamps at microsecond precision
