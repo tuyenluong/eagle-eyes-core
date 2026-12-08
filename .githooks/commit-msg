@@ -1,0 +1,18 @@
+#!/bin/sh
+# No-coding-agent for Co-authored-by by any coding Agent
+# Rejects a new commit that credits a coding agent on a Co-authored-by line.
+# Older commits are not rewritten.
+
+file=$1
+if [ -z "$file" ] || [ ! -f "$file" ]; then
+  echo "commit-msg: missing message file" >&2
+  exit 1
+fi
+
+if grep -Eiq '^[[:space:]]*Co-authored-by:.*(bot\]|\[bot\]|claude|copilot|cursor|codex|openbot|grok|devin|aider|chatgpt|gemini|anthropic|openai|codeium|windsurf|cline)' "$file"; then
+  echo "Rejected by No-coding-agent for Co-authored-by by any coding Agent." >&2
+  echo "Remove the Co-authored-by line that credits a coding agent." >&2
+  exit 1
+fi
+
+exit 0
