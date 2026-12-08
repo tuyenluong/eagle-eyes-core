@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Net;
 using System.Net.Sockets;
 using EagleEyes.Contracts;
@@ -128,7 +129,7 @@ public sealed class PublisherTests
             await client.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer("127.0.0.1", port).Build(), Ct);
             var sent = Gen().Run(Scenario.Load("malformed")).ToList();
             foreach (var o in sent)
-                await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(o.Topic).WithPayload(o.Payload).Build(), Ct);
+                await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(o.Topic).WithPayload(o.Payload).WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce).Build(), Ct);
             await client.DisconnectAsync(cancellationToken: Ct);
             lock (received) Assert.Equal(sent.Select(s => s.Payload), received);
         }

@@ -48,15 +48,43 @@ if (tls)
 }
 
 using var client = new MqttClientFactory().CreateMqttClient();
-await client.ConnectAsync(builder.Build());
+try
+{
+    // MQTTnet does NOT throw on a refused login: it returns a result code. Without this check a wrong
+    // password falls through to the first publish and reports as a publish failure, which sends
+    // whoever is debugging the broker in the wrong direction. Measured on MQTTnet 5.2 and Mosquitto 2.1.4.
+    var connected = await client.ConnectAsync(builder.Build());
+    if (connected.ResultCode != MqttClientConnectResultCode.Success)
+    {
+        Console.Error.WriteLine($"broker refused the connection: {connected.ResultCode}" +
+            (string.IsNullOrEmpty(connected.ReasonString) ? "" : $" ({connected.ReasonString})"));
+        return 2;
+    }
+}
+catch (Exception ex)
+{
+    // A wrong password, a missing CA or a plaintext port are the three failures this tool is used to
+    // provoke on purpose. They must read as one line, not as a stack trace, and must exit non-zero.
+    Console.Error.WriteLine($"connect to {Opt("host") ?? "localhost"}:{Opt("port") ?? (tls ? "8883" : "1883")} failed: {ex.GetType().Name}: {ex.Message}");
+    return 2;
+}
 var delay = burst || opts.RatePerSecond <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(1 / opts.RatePerSecond);
 var sent = 0;
-foreach (var o in gen.Run(scenario))
+try
 {
-    await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(o.Topic).WithPayload(o.Payload)
-        .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce).Build());
-    sent++;
-    if (delay > TimeSpan.Zero) await Task.Delay(delay);
+    foreach (var o in gen.Run(scenario))
+    {
+        await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(o.Topic).WithPayload(o.Payload)
+            .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce).Build());
+        sent++;
+        if (delay > TimeSpan.Zero) await Task.Delay(delay);
+    }
+}
+catch (Exception ex)
+{
+    // An ACL that refuses the topic lands here. Report how far it got, so a partial publish is visible.
+    Console.Error.WriteLine($"publish failed after {sent} of scenario '{scenario.Name}': {ex.GetType().Name}: {ex.Message}");
+    return 3;
 }
 await client.DisconnectAsync();
 Console.WriteLine($"published {sent} messages, scenario '{scenario.Name}'");

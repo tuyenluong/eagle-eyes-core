@@ -1,0 +1,13 @@
+# Mosquitto with TLS and per-service accounts. @CERT_DIR@ and @STATE_DIR@ are filled in by
+# run-local-tls.sh (dev) or by the installer (production). No credential lives in this file:
+# accounts are in the password file, created at run time with mosquitto_passwd.
+listener 8883 127.0.0.1
+protocol mqtt
+cafile @CERT_DIR@/ca.pem
+certfile @CERT_DIR@/server.pem
+keyfile @CERT_DIR@/server.key
+tls_version tlsv1.2
+allow_anonymous false
+password_file @STATE_DIR@/passwd
+acl_file @STATE_DIR@/acl
+persistence false
