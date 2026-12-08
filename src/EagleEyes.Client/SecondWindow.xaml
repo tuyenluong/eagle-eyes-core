@@ -1,0 +1,16 @@
+<Window x:Class="EagleEyes.Client.SecondWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Eagle Eyes - Screen 2" Height="600" Width="1000"
+        WindowStartupLocation="Manual">
+  <Window.Resources>
+    <ResourceDictionary Source="Views/Pages.xaml"/>
+  </Window.Resources>
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Background="#EEE" Padding="8,4">
+      <ContentControl Content="{Binding Status}"/>
+    </Border>
+    <!-- Second screen shows the camera wall. TODO(card "Camera wall"): independent layout per screen. -->
+    <ContentControl Content="{Binding Wall}"/>
+  </DockPanel>
+</Window>
