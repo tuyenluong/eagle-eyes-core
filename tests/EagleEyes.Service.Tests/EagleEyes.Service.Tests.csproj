@@ -7,10 +7,15 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Grpc.Net.ClientFactory" />
+    <!-- An in-process broker, so the reconnect path is driven by a real MQTT server. -->
+    <PackageReference Include="MQTTnet.Server" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\EagleEyes.Service\EagleEyes.Service.csproj" />
+    <!-- The fake publisher is the consumer's test input: its scenarios are the malformed and
+         out-of-range payloads, so they are not written a second time here. -->
+    <ProjectReference Include="..\..\tools\FakeAiPublisher\FakeAiPublisher.csproj" />
   </ItemGroup>
 </Project>

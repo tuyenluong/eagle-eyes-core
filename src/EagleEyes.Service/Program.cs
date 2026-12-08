@@ -8,6 +8,7 @@ namespace EagleEyes.Service
 {
     using EagleEyes.Core;
     using EagleEyes.Service.Cameras;
+    using EagleEyes.Service.Events;
     using EagleEyes.Service.MediaServer;
     using Microsoft.Extensions.Options;
 
@@ -43,6 +44,9 @@ namespace EagleEyes.Service
             builder.Services.AddTransient<PathReconciler>();
             builder.Services.AddHostedService<MediaServerReconcileService>();
 
+            // Seam S9/S10: the AI event bus consumer and the adapter behind it.
+            builder.Services.AddAiEventConsumer(builder.Configuration);
+
             configureServices?.Invoke(builder.Services);
 
             var app = builder.Build();
@@ -58,6 +62,17 @@ namespace EagleEyes.Service
                 };
                 return h.Reachable ? Results.Ok(body) : Results.Json(body, statusCode: 503);
             });
+            // Rejected and dropped events where a human can read them. "An integration that fails
+            // quietly is the failure mode we said we would not accept."
+            app.MapGet("/health/events", (EventCounters counters, IOptions<EventBusOptions> bus) => Results.Ok(new
+            {
+                enabled = bus.Value.Enabled,
+                broker = $"{bus.Value.Host}:{bus.Value.Port}",
+                tls = bus.Value.UseTls,
+                topicFilter = bus.Value.TopicFilter,
+                qos = bus.Value.QualityOfService,
+                counters = counters.Snapshot(),
+            }));
             app.MapGrpcService<CameraGrpcService>();
             return app;
         }
