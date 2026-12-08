@@ -12,10 +12,14 @@ openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout "$D/certs/serv
 printf "subjectAltName=DNS:localhost,IP:127.0.0.1" > "$D/san.ext"
 openssl x509 -req -in "$D/server.csr" -CA "$D/certs/ca.pem" -CAkey "$D/certs/ca.key" -CAcreateserial -days 1 -extfile "$D/san.ext" -out "$D/certs/server.pem" 2>/dev/null
 PUBPASS="$(openssl rand -hex 12)"
+SUBPASS="$(openssl rand -hex 12)"
 "$MPASSWD" -b -c "$D/passwd" fake-ai-publisher "$PUBPASS" >/dev/null 2>&1   # mosquitto 2.1.4 prints "Adding password for user" on stdout, which would corrupt the export line below
-printf "user fake-ai-publisher\ntopic write eagleeyes/events/#\n" > "$D/acl"
+"$MPASSWD" -b "$D/passwd" vms-consumer "$SUBPASS" >/dev/null 2>&1           # no -c: -c recreates the file and would delete the publisher
+# Two accounts, each with exactly one direction. The consumer cannot publish an event and the
+# publisher cannot read one back, so a test that passes cannot be passing by using the wrong account.
+printf "user fake-ai-publisher\ntopic write eagleeyes/events/#\n\nuser vms-consumer\ntopic read eagleeyes/events/#\n" > "$D/acl"
 chmod 600 "$D/acl" "$D/passwd" "$D/certs/ca.key" "$D/certs/server.key"
 sed -e "s#@CERT_DIR@#$D/certs#" -e "s#@STATE_DIR@#$D#" "$HERE/mosquitto.conf.template" > "$D/mosquitto.conf"
-echo "export FAKEAI_MQTT_USER=fake-ai-publisher FAKEAI_MQTT_PASSWORD=$PUBPASS FAKEAI_MQTT_CA_FILE=$D/certs/ca.pem"
+echo "export FAKEAI_MQTT_USER=fake-ai-publisher FAKEAI_MQTT_PASSWORD=$PUBPASS FAKEAI_MQTT_CA_FILE=$D/certs/ca.pem EventBus__Username=vms-consumer EventBus__Password=$SUBPASS EventBus__CaFile=$D/certs/ca.pem"
 echo "temp dir: $D" >&2
 exec "$MOSQ" -c "$D/mosquitto.conf"
