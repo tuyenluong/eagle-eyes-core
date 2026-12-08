@@ -53,6 +53,9 @@ Run the service as a console: `dotnet run --project backend/EagleEyes.Service`, 
 
 ### Windows
 
+- Backend: [docs/windows-backend.md](docs/windows-backend.md).
+- WPF client and the AI mock: [docs/windows-client-and-mock.md](docs/windows-client-and-mock.md).
+
 ```
 dotnet build EagleEyes.sln
 dotnet test --solution EagleEyes.sln
