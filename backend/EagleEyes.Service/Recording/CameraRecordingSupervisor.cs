@@ -37,6 +37,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     private readonly IRecordingProcessLauncher _launcher;
     private readonly string _fileName;
     private readonly IReadOnlyList<string> _arguments;
+    private readonly IReadOnlyDictionary<string, string>? _environment;
     private readonly RestartBackoff _backoff;
     private readonly IRecordingGapSink _gaps;
     private readonly ILogger _logger;
@@ -57,6 +58,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     /// <param name="logger">The logger.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="delay">Waits out a backoff; defaults to a delay on <paramref name="timeProvider"/>.</param>
+    /// <param name="environment">Extra environment variables for the process, or null for none.</param>
     public CameraRecordingSupervisor(
         CameraId camera,
         IRecordingProcessLauncher launcher,
@@ -66,12 +68,14 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         IRecordingGapSink gaps,
         ILogger<CameraRecordingSupervisor> logger,
         TimeProvider timeProvider,
-        Func<TimeSpan, CancellationToken, Task>? delay = null)
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         Camera = camera;
         _launcher = launcher;
         _fileName = fileName;
         _arguments = arguments;
+        _environment = environment;
         _backoff = backoff;
         _gaps = gaps;
         _logger = logger;
@@ -145,7 +149,9 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             TimeSpan delay;
             try
             {
-                child = _launcher.Start(Camera, _fileName, _arguments);
+                child = _environment is null
+                    ? _launcher.Start(Camera, _fileName, _arguments)
+                    : _launcher.Start(Camera, _fileName, _arguments, _environment);
             }
             catch (Exception ex)
             {

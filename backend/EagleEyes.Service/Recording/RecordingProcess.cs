@@ -32,6 +32,31 @@ public interface IRecordingProcessLauncher
     /// <param name="arguments">The arguments, one entry per argument, passed without shell quoting.</param>
     /// <returns>The running process.</returns>
     IRecordingProcess Start(CameraId camera, string fileName, IReadOnlyList<string> arguments);
+
+    /// <summary>Starts the process with extra environment variables set for it alone.</summary>
+    /// <param name="camera">The camera the process records, for diagnostics.</param>
+    /// <param name="fileName">The executable.</param>
+    /// <param name="arguments">The arguments, one entry per argument, passed without shell quoting.</param>
+    /// <param name="environment">Variables added to, or overriding, the inherited environment.</param>
+    /// <returns>The running process.</returns>
+    /// <exception cref="NotSupportedException">
+    /// <paramref name="environment"/> is not empty and this launcher cannot set it. A variable is never
+    /// dropped silently, because the child's output can depend on it.
+    /// </exception>
+    IRecordingProcess Start(
+        CameraId camera,
+        string fileName,
+        IReadOnlyList<string> arguments,
+        IReadOnlyDictionary<string, string> environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        if (environment.Count > 0)
+        {
+            throw new NotSupportedException($"{GetType().Name} cannot set environment variables for the child process.");
+        }
+
+        return Start(camera, fileName, arguments);
+    }
 }
 
 /// <summary>Launches recording processes with <see cref="Process"/>.</summary>
@@ -39,10 +64,19 @@ public interface IRecordingProcessLauncher
 public sealed class OsRecordingProcessLauncher(TimeProvider timeProvider) : IRecordingProcessLauncher
 {
     /// <inheritdoc />
-    public IRecordingProcess Start(CameraId camera, string fileName, IReadOnlyList<string> arguments)
+    public IRecordingProcess Start(CameraId camera, string fileName, IReadOnlyList<string> arguments) =>
+        Start(camera, fileName, arguments, new Dictionary<string, string>());
+
+    /// <inheritdoc />
+    public IRecordingProcess Start(
+        CameraId camera,
+        string fileName,
+        IReadOnlyList<string> arguments,
+        IReadOnlyDictionary<string, string> environment)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         ArgumentNullException.ThrowIfNull(arguments);
+        ArgumentNullException.ThrowIfNull(environment);
 
         var startInfo = new ProcessStartInfo(fileName)
         {
@@ -51,6 +85,7 @@ public sealed class OsRecordingProcessLauncher(TimeProvider timeProvider) : IRec
             CreateNoWindow = true,
         };
         foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+        foreach (var (name, value) in environment) startInfo.Environment[name] = value;
 
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         var handle = new OsRecordingProcess(process);
