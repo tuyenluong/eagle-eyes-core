@@ -1,9 +1,10 @@
 # Agent instructions for this repo
 
 This file is for an agent that opens the code repo and may not have the vault open.
-The vault is `eagle-eyes-doc`, cloned beside this repo. Its laws live only in
+The vault is `eagle-eyes-doc`, cloned beside this repo. Its laws live in
 `agent-setup/RULES.md`. If that file is present, read it before the first edit.
-Where this file and `RULES.md` disagree, `RULES.md` wins.
+Where this file and `RULES.md` disagree, `RULES.md` wins. The commit-message
+section below is copied in full, so this file is enough when the vault is absent.
 
 Build, test, and the folder layout are in `README.md`. Do not copy them here.
 
@@ -24,17 +25,32 @@ Build, test, and the folder layout are in `README.md`. Do not copy them here.
 - **Stage finished paths by name.** `git add -A` while another agent is writing
   captures half-finished files. A subagent that was handed a slice of the work does
   not commit, push, checkout, or branch. The session does that.
-- **A commit subject is `type(scope): subject`.** `type` is `feat`, `fix`, `docs`,
-  `test`, `refactor`, `build`, `ci`, or `chore`. `scope` is the area when there is one,
-  such as `client`, `service`, `events`, or `ci`. The subject is imperative, lowercase,
-  and has no trailing period. The body says why, and it is omitted when the subject is
-  enough. The full rule, including an example, is in the vault `agent-setup/RULES.md`.
-  Commits already on `dev` stay as written.
 - **Keep a comment that states a constraint. Do not ban comments.** A comment that
   excuses a workaround gets copied by the next agent. Delete the shortcut, or replace
   the excuse with a test that fails if the shortcut comes back.
 - **A measurement on the development machine does not prove Windows.** The WPF client
   compiles here and does not run here. Do not call a macOS or Linux result a Windows pass.
+
+## Commit messages
+
+This repo uses [Conventional Commits](https://www.conventionalcommits.org/). The vault uses the
+same subject line. Commits already on `dev` stay as written. This does not ask for a history
+rewrite.
+
+- **Subject:** `type(scope): subject`
+- **`type`** is one of `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci`, `chore`.
+- **`scope`** is the area when the change sits in one: `client`, `service`, `data`, `core`,
+  `contracts`, `events`, `ci`, `docs`. Leave the scope out when the change spans several.
+- **`subject`** is imperative, lowercase, with no trailing period.
+- A body is a blank line later, and it says why. Skip it when the subject is the whole story.
+- No person's name, no partner, no customer, no site address, and no secret in the subject or
+  the body. Write `~/`, not a home path.
+
+```
+fix(events): compare stored timestamps at microsecond precision
+
+The Windows job kept six digits and the assertion compared seven.
+```
 
 ## Shape of this repo
 
