@@ -21,15 +21,8 @@ jobs:
         run: pwsh tools/Bench/stream-rig/download-mediamtx.ps1
       - run: dotnet test --solution EagleEyes.sln --no-build
 
-  macos:
-    # Keeps day-to-day Mac work green. Excludes the Windows-only WPF client.
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 11.0.x
-      - run: dotnet build EagleEyes.NonWindows.slnf
-      - name: Download the pinned MediaMTX
-        run: tools/Bench/stream-rig/download-mediamtx.sh
-      - run: dotnet test EagleEyes.NonWindows.slnf --no-build
+# Windows is the only job on purpose. macOS minutes on GitHub-hosted runners are the scarce
+# resource here, and this job already covers the whole solution on the platform the product
+# ships on. Mac work stays green the local way: `dotnet test EagleEyes.NonWindows.slnf`,
+# which the repo README documents, and `tools/Bench/stream-rig/download-mediamtx.sh` for the
+# MediaMTX tests. A failure that only a Mac would show is therefore caught by a person, not by CI.
