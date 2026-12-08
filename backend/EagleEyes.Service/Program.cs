@@ -10,6 +10,7 @@ namespace EagleEyes.Service
     using EagleEyes.Service.Cameras;
     using EagleEyes.Service.Events;
     using EagleEyes.Service.MediaServer;
+    using EagleEyes.Service.Recording;
     using Microsoft.Extensions.Options;
 
     /// <summary>Builds the service host.</summary>
@@ -46,6 +47,9 @@ namespace EagleEyes.Service
 
             // Seam S9/S10: the AI event bus consumer and the adapter behind it.
             builder.Services.AddAiEventConsumer(builder.Configuration);
+
+            // Seam S4: the recorder. Nothing records on host start; a camera records once it is asked to.
+            builder.Services.AddRecorder(builder.Configuration);
 
             configureServices?.Invoke(builder.Services);
 
