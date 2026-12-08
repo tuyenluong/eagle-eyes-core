@@ -61,4 +61,86 @@ public sealed class SegmentCloseDetectorTests
     {
         Assert.Empty(SegmentCloseDetector.Detect(["20261208T040000Z.ts"], Ts, T0));
     }
+
+    private static Func<string, DateTimeOffset?> Created(params (string Path, DateTimeOffset? At)[] times) =>
+        path => times.FirstOrDefault(t => t.Path == path).At;
+
+    [Fact]
+    public void A_creation_time_inside_the_window_is_the_start()
+    {
+        var created = T0.AddMilliseconds(730);
+        Assert.Equal(created, SegmentCloseDetector.RefineStart(T0, created));
+        Assert.Equal(T0.AddMilliseconds(-50), SegmentCloseDetector.RefineStart(T0, T0.AddMilliseconds(-50)));
+        Assert.Equal(T0.AddMilliseconds(1049), SegmentCloseDetector.RefineStart(T0, T0.AddMilliseconds(1049)));
+    }
+
+    [Theory]
+    [InlineData(-51)]
+    [InlineData(-5000)]
+    [InlineData(1050)]
+    [InlineData(1500)]
+    [InlineData(60_000)]
+    public void A_creation_time_outside_the_window_falls_back_to_the_stamp(int offsetMs)
+    {
+        Assert.Equal(T0, SegmentCloseDetector.RefineStart(T0, T0.AddMilliseconds(offsetMs)));
+    }
+
+    [Fact]
+    public void An_unknown_creation_time_falls_back_to_the_stamp()
+    {
+        Assert.Equal(T0, SegmentCloseDetector.RefineStart(T0, null));
+
+        var closed = SegmentCloseDetector.Detect(
+            ["20261208T040000Z.ts", "20261208T040002Z.ts", "20261208T040004Z.ts"], Ts, null, _ => null);
+        Assert.Equal(T0, closed[0].StartedAt);
+        Assert.Equal(TimeSpan.FromSeconds(2), closed[0].Duration);
+    }
+
+    [Fact]
+    public void A_segment_ends_at_the_refined_start_of_the_next()
+    {
+        var closed = SegmentCloseDetector.Detect(
+            ["20261208T040000Z.ts", "20261208T040002Z.ts", "20261208T040004Z.ts"], Ts, T0.AddSeconds(5),
+            Created(
+                ("20261208T040000Z.ts", T0.AddMilliseconds(900)),
+                ("20261208T040002Z.ts", T0.AddMilliseconds(2950)),
+                ("20261208T040004Z.ts", T0.AddMilliseconds(4100))));
+
+        Assert.Equal(3, closed.Count);
+        Assert.Equal(T0.AddMilliseconds(900), closed[0].StartedAt);
+        Assert.Equal(T0.AddMilliseconds(2950), closed[0].EndedAt);
+        Assert.Equal(TimeSpan.FromMilliseconds(2050), closed[0].Duration);
+        Assert.Equal(closed[0].EndedAt, closed[1].StartedAt);
+        Assert.Equal(T0.AddMilliseconds(4100), closed[1].EndedAt);
+        Assert.Equal(closed[1].EndedAt, closed[2].StartedAt);
+        Assert.Equal(T0.AddSeconds(5), closed[2].EndedAt);
+    }
+
+    [Fact]
+    public void A_refinement_that_would_invert_a_segment_falls_back_to_the_stamps()
+    {
+        // 04:00:00 created at +1.04 s and 04:00:01 created at +0.98 s: both inside their windows,
+        // but taken together the first segment would end before it starts.
+        var closed = SegmentCloseDetector.Detect(
+            ["20261208T040000Z.ts", "20261208T040001Z.ts"], Ts, null,
+            Created(
+                ("20261208T040000Z.ts", T0.AddMilliseconds(1040)),
+                ("20261208T040001Z.ts", T0.AddMilliseconds(980))));
+
+        var segment = Assert.Single(closed);
+        Assert.Equal(T0, segment.StartedAt);
+        Assert.Equal(T0.AddSeconds(1), segment.EndedAt);
+    }
+
+    [Fact]
+    public void A_refined_final_start_after_the_exit_falls_back_to_the_stamp()
+    {
+        var closed = SegmentCloseDetector.Detect(
+            ["20261208T040000Z.ts"], Ts, T0.AddMilliseconds(500),
+            Created(("20261208T040000Z.ts", T0.AddMilliseconds(800))));
+
+        var segment = Assert.Single(closed);
+        Assert.Equal(T0, segment.StartedAt);
+        Assert.Equal(T0.AddMilliseconds(500), segment.EndedAt);
+    }
 }

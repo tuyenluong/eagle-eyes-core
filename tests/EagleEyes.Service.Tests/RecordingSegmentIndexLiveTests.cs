@@ -116,20 +116,21 @@ public sealed class RecordingSegmentIndexLiveTests
                 Assert.Equal(SegmentStartClock.Wall, row.StartClock);
                 Assert.True(row.EndedAt > row.StartedAt);
                 Assert.True(SegmentCloseDetector.TryParseStart(file, SegmentContainer.MpegTs, out var stamp));
-                Assert.Equal(stamp, row.StartedAt);
+                // The start is the file's creation time when that agrees with the stamp, else the stamp.
+                Assert.InRange(row.StartedAt, stamp - SegmentCloseDetector.CreationSlack,
+                    stamp + TimeSpan.FromSeconds(1) + SegmentCloseDetector.CreationSlack);
                 Assert.Equal(new FileInfo(file).Length, row.SizeBytes);
             }
 
-            // The name stamp has whole-second resolution, so a non-final segment's start and end are
-            // each floored to the second and a 2 s segment reads as 1, 2 or 3 s (3 s was seen in
-            // about one run in three). The first and last non-final starts still bound the total.
+            // Starts come from the files' creation times (sub-second), so a non-final segment of a 2 s
+            // keyframe interval reads as 2 s within a quarter second, and the starts bound the total.
             for (var i = 0; i < all.Count - 1; i++)
             {
                 var duration = (all[i].EndedAt!.Value - all[i].StartedAt).TotalSeconds;
-                Assert.InRange(duration, 1.0, 3.0);
+                Assert.InRange(duration, 1.75, 2.25);
             }
             var nonFinalSpan = (all[^1].StartedAt - all[0].StartedAt).TotalSeconds;
-            Assert.InRange(nonFinalSpan, 2.0 * (all.Count - 1) - 1.0, 2.0 * (all.Count - 1) + 1.0);
+            Assert.InRange(nonFinalSpan, 2.0 * (all.Count - 1) - 0.25, 2.0 * (all.Count - 1) + 0.25);
 
             for (var i = 1; i < all.Count; i++)
             {

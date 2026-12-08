@@ -277,6 +277,22 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         }
     }
 
+    // The file's creation (birth) time, or null when the file is gone or the time cannot be read.
+    // A missing file reads as the file-time epoch rather than throwing, so that is treated as unknown.
+    private static DateTimeOffset? CreationTimeOf(string path)
+    {
+        try
+        {
+            var created = File.GetCreationTimeUtc(path);
+            if (created <= DateTime.FromFileTimeUtc(0)) return null;
+            return new DateTimeOffset(DateTime.SpecifyKind(created, DateTimeKind.Utc));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     // Reports each newly closed segment once. A writer failure is logged; it is retried on the next scan.
     private async Task ScanAsync(DateTimeOffset? exitedAt, CancellationToken token)
     {
@@ -285,7 +301,8 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         try
         {
             if (!Directory.Exists(_segmentFolder)) return;
-            closed = SegmentCloseDetector.Detect(Directory.EnumerateFiles(_segmentFolder), _container, exitedAt);
+            closed = SegmentCloseDetector.Detect(
+                Directory.EnumerateFiles(_segmentFolder), _container, exitedAt, CreationTimeOf);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
