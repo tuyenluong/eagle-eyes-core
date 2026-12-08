@@ -9,6 +9,9 @@
     <PackageReference Include="MQTTnet" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="EagleEyes.Service.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\EagleEyes.Core\EagleEyes.Core.csproj" />
     <ProjectReference Include="..\EagleEyes.Contracts\EagleEyes.Contracts.csproj" />
     <ProjectReference Include="..\EagleEyes.Data\EagleEyes.Data.csproj" />

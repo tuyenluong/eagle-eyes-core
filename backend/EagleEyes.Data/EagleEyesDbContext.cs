@@ -44,6 +44,74 @@ public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> opti
             DateTime.ParseExact(value, Format, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal),
             DateTimeKind.Utc));
 
+    /// <summary>
+    /// The instant as the column can hold it: truncated, never rounded, to whole microseconds, in UTC.
+    /// </summary>
+    /// <remarks>
+    /// The column keeps microseconds but <see cref="DateTimeOffset"/> keeps 100 ns ticks. A caller must
+    /// not hold a finer value in memory and believe it was stored: what was read back would differ from
+    /// what was written. Truncating, not rounding, keeps an instant from moving past a later one.
+    /// For every x, <c>FromText(ToText(x)) == ToStoredPrecision(x)</c>.
+    /// </remarks>
+    /// <param name="value">Any instant.</param>
+    /// <returns>The same instant at the column's precision, with a zero offset.</returns>
+    public static DateTimeOffset ToStoredPrecision(DateTimeOffset value)
+    {
+        const long TicksPerMicrosecond = 10;
+        var utcTicks = value.UtcTicks;
+        return new DateTimeOffset(utcTicks - (utcTicks % TicksPerMicrosecond), TimeSpan.Zero);
+    }
+
+    /// <inheritdoc />
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        // Normalise here, not in each writer: SaveChanges is the one path every row takes to the
+        // microsecond column, so the tracked entity then equals what a later query returns.
+        NormaliseInstants();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    /// <inheritdoc />
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        // Normalise here, not in each writer: SaveChanges is the one path every row takes to the
+        // microsecond column, so the tracked entity then equals what a later query returns.
+        NormaliseInstants();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    // The column is coarser than the CLR type, so every writer is brought to the column's precision
+    // here: the tracked entity then equals the row a later query returns, whichever table it is.
+    private void NormaliseInstants()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
+            {
+                continue;
+            }
+
+            foreach (var property in entry.Metadata.GetProperties())
+            {
+                var clr = property.ClrType;
+                if (clr != typeof(DateTimeOffset) && clr != typeof(DateTimeOffset?))
+                {
+                    continue;
+                }
+
+                var member = entry.Property(property.Name);
+                if (member.CurrentValue is DateTimeOffset current)
+                {
+                    var stored = ToStoredPrecision(current);
+                    if (stored != current || current.Offset != TimeSpan.Zero)
+                    {
+                        member.CurrentValue = stored;
+                    }
+                }
+            }
+        }
+    }
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTimeOffset>()

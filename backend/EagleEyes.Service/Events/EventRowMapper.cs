@@ -1,4 +1,5 @@
 using EagleEyes.Contracts.V1;
+using EagleEyes.Data;
 
 namespace EagleEyes.Service.Events;
 
@@ -22,7 +23,9 @@ internal static class EventRowMapper
         ModuleIdVersion = aiEvent.ModuleIdVersion,
         EventClass = aiEvent.Class,
         ZoneId = Null(aiEvent.ZoneId),
-        TsUtc = aiEvent.TsUtc.ToDateTimeOffset(),
+        // The column holds whole microseconds, so the mapped row carries what the database will hold;
+        // Differences compares it against a stored row.
+        TsUtc = EagleEyesDbContext.ToStoredPrecision(aiEvent.TsUtc.ToDateTimeOffset()),
         // The column is whole microseconds from the start of the stream; the wire carries a duration.
         Pts = aiEvent.Pts is null ? null : aiEvent.Pts.ToTimeSpan().Ticks / 10,
         Confidence = aiEvent.Confidence,
@@ -32,7 +35,7 @@ internal static class EventRowMapper
         BboxBottom = aiEvent.Bbox?.Bottom,
         ClipRef = Null(aiEvent.ClipRef),
         SchemaVersion = aiEvent.SchemaVersion,
-        ReceivedAt = receivedAt,
+        ReceivedAt = EagleEyesDbContext.ToStoredPrecision(receivedAt),
     };
 
     /// <summary>
