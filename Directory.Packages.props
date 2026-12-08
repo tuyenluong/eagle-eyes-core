@@ -1,6 +1,6 @@
 <Project>
   <!-- Single source of truth for package versions. Versions come from
-       eagle-eyes-docs/secondBrain/Contents/techstack/Stack Version Baseline.md (verified 2026-12-08). -->
+       eagle-eyes-doc/secondBrain/Contents/techstack/Stack Version Baseline.md (verified 2026-12-08). -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>

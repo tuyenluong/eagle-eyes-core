@@ -5,7 +5,7 @@ Video management POC: a .NET backend service, a WPF client, shared contracts and
 ## Two repositories
 
 - Code (this repo): `eagle-eyes-core`
-- Documentation and the kanban board: `eagle-eyes-doc`
+- Documentation and the kanban board: `eagle-eyes-doc`, cloned beside this one
 
 ## Layout
 

@@ -10,3 +10,9 @@ TestResults/
 .DS_Store
 # Downloaded binaries (MediaMTX, etc.) - never commit
 .tools/
+
+# MediaMTX generates a self-signed cert and private key on first run - never commit a key
+auto.key
+auto.crt
+*.pem
+*.pfx
