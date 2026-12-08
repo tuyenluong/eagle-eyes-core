@@ -168,7 +168,7 @@ public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> opti
                 // Text comparison is time comparison because the timestamp text is fixed width.
                 t.HasCheckConstraint("ck_recording_gaps_ended_after_started", "ended_at > started_at");
                 t.HasCheckConstraint("ck_recording_gaps_reason",
-                    "reason IN ('ProcessExited', 'CameraUnreachable', 'ServiceDown', 'Unknown')");
+                    "reason IN ('ProcessExited', 'CameraUnreachable', 'ServiceDown', 'Unknown', 'StartFailed')");
             });
             e.HasKey(x => x.RecordingGapId);
             e.HasOne(x => x.Camera).WithMany().HasForeignKey(x => x.CameraId).OnDelete(DeleteBehavior.Restrict);

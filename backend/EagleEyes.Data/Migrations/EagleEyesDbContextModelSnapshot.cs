@@ -14,7 +14,7 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208162435_RecorderIndexSchema";
+    public override string LastMigrationId => "20261208183100_GapReasonStartFailed";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -296,7 +296,7 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_recording_gaps_ended_after_started", "ended_at > started_at");
 
-                        t.HasCheckConstraint("ck_recording_gaps_reason", "reason IN ('ProcessExited', 'CameraUnreachable', 'ServiceDown', 'Unknown')");
+                        t.HasCheckConstraint("ck_recording_gaps_reason", "reason IN ('ProcessExited', 'CameraUnreachable', 'ServiceDown', 'Unknown', 'StartFailed')");
                     });
             });
 

@@ -149,6 +149,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     {
         DateTimeOffset? outageStart = null;
         string? outageDetail = null;
+        var outageReason = GapReason.ProcessExited;
 
         // A child a previous run left recording must be gone before this one starts a second.
         if (_pidFile is not null)
@@ -176,8 +177,12 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Could not start the recording process for camera {Camera}", Camera);
-                outageStart ??= _time.GetUtcNow();
-                outageDetail ??= $"start failed: {ex.Message}";
+                if (outageStart is null)
+                {
+                    outageStart = _time.GetUtcNow();
+                    outageReason = GapReason.StartFailed;
+                    outageDetail = $"start failed: {ex.Message}";
+                }
                 if (!await WaitAsync(_backoff.NextDelay(TimeSpan.Zero), stopping).ConfigureAwait(false)) return;
                 continue;
             }
@@ -190,7 +195,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                 {
                     if (outageStart is { } start)
                     {
-                        await ReportGapAsync(start, child.StartedUtc, outageDetail, stopping).ConfigureAwait(false);
+                        await ReportGapAsync(start, child.StartedUtc, outageReason, outageDetail, stopping).ConfigureAwait(false);
                         outageStart = null;
                         outageDetail = null;
                     }
@@ -199,6 +204,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                     var exitedAt = _time.GetUtcNow();
                     SetStarted(null);
                     outageStart = exitedAt;
+                    outageReason = GapReason.ProcessExited;
                     outageDetail = Describe(exit);
                     delay = _backoff.NextDelay(exitedAt - child.StartedUtc);
                     _logger.LogWarning(
@@ -237,13 +243,13 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         }
     }
 
-    private async Task ReportGapAsync(DateTimeOffset start, DateTimeOffset end, string? detail, CancellationToken stopping)
+    private async Task ReportGapAsync(DateTimeOffset start, DateTimeOffset end, GapReason reason, string? detail, CancellationToken stopping)
     {
         // The database refuses a gap whose end is not after its start.
         if (end <= start) return;
         try
         {
-            await _gaps.RecordAsync(Camera, start, end, GapReason.ProcessExited, detail, stopping).ConfigureAwait(false);
+            await _gaps.RecordAsync(Camera, start, end, reason, detail, stopping).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !stopping.IsCancellationRequested)
         {

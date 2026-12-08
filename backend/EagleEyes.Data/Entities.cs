@@ -89,6 +89,7 @@ public enum GapReason
     CameraUnreachable = 1,
     ServiceDown = 2,
     Unknown = 3,
+    StartFailed = 4,
 }
 
 /// <summary>A span with no recording for one camera. Stored as data so the timeline can draw it.</summary>

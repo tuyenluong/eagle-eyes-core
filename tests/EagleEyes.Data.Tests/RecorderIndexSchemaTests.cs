@@ -9,6 +9,7 @@ namespace EagleEyes.Data.Tests;
 /// <summary>Segment frame count and start clock, and the recording_gaps table.</summary>
 public sealed class RecorderIndexSchemaTests : IDisposable
 {
+    private const string RecorderIndexMigration = "20261208162435_RecorderIndexSchema";
     private const string InitialMigration = "20261208052938_InitialPocSchema";
     private static readonly DateTimeOffset T0 = new(2026, 12, 8, 4, 0, 0, TimeSpan.Zero);
 
@@ -230,5 +231,61 @@ public sealed class RecorderIndexSchemaTests : IDisposable
         Assert.All(rows, r => Assert.Equal(SegmentStartClock.Wall, r.StartClock));
         Assert.All(rows, r => Assert.Null(r.FrameCount));
         Assert.Equal(T0, rows[0].StartedAt);
+    }
+
+    [Fact]
+    public void Start_failed_gap_round_trips()
+    {
+        SeedCamera();
+        using (var db = _db.NewContext())
+        {
+            db.RecordingGaps.Add(new RecordingGap
+            {
+                CameraId = Seeder.CameraName(1), StartedAt = T0, EndedAt = T0.AddSeconds(5),
+                Reason = GapReason.StartFailed, Detail = "start failed: ffmpeg not found",
+            });
+            db.SaveChanges();
+        }
+
+        using (var db = _db.NewContext())
+            Assert.Equal(GapReason.StartFailed, db.RecordingGaps.AsNoTracking().Single().Reason);
+
+        using var c = _db.OpenRaw();
+        Assert.Equal("StartFailed", TestDb.Scalar<string>(c, "SELECT reason FROM recording_gaps"));
+    }
+
+    [Fact]
+    public void Gap_written_under_the_previous_reason_list_survives_the_migration()
+    {
+        using var old = new TestDb(migrate: false);
+        using (var db = old.NewContext())
+        {
+            db.GetService<IMigrator>().Migrate(RecorderIndexMigration);
+        }
+        SqliteConnection.ClearAllPools();
+
+        using (var c = old.OpenRaw())
+        {
+            Seeder.SiteAndCameras(c, 1, T0);
+            TestDb.Exec(c,
+                "INSERT INTO recording_gaps(camera_id,started_at,ended_at,reason,detail) " +
+                $"VALUES('{Seeder.CameraName(1)}','{EagleEyesDbContext.ToText(T0)}','{EagleEyesDbContext.ToText(T0.AddSeconds(1))}','ProcessExited','exit code 1')");
+        }
+
+        using (var db = old.NewContext())
+        {
+            db.Database.Migrate();
+            Assert.Empty(db.Database.GetPendingMigrations());
+        }
+        SqliteConnection.ClearAllPools();
+
+        using (var c = old.OpenRaw())
+        {
+            Assert.Equal(1, TestDb.Scalar<int>(c,
+                "SELECT COUNT(*) FROM recording_gaps WHERE reason='ProcessExited' AND detail='exit code 1'"));
+            TestDb.Exec(c,
+                "INSERT INTO recording_gaps(camera_id,started_at,ended_at,reason) " +
+                $"VALUES('{Seeder.CameraName(1)}','{EagleEyesDbContext.ToText(T0.AddSeconds(2))}','{EagleEyesDbContext.ToText(T0.AddSeconds(3))}','StartFailed')");
+        }
     }
 }

@@ -86,6 +86,40 @@ public sealed class CameraRecordingSupervisorTests
     }
 
     [Fact]
+    public async Task A_failed_first_start_is_reported_as_one_start_failed_gap()
+    {
+        _launcher.FailNextStarts(2);
+        await using var supervisor = Create();
+        supervisor.Start();
+
+        var child = await _launcher.NextAsync();
+        await supervisor.StopAsync();
+
+        var gap = Assert.Single(_gaps.Recorded);
+        Assert.Equal(GapReason.StartFailed, gap.Reason);
+        Assert.Contains("ffmpeg not found", gap.Detail);
+        Assert.Equal(T0, gap.Start);
+        Assert.Equal(child.StartedUtc, gap.End);
+    }
+
+    [Fact]
+    public async Task A_failed_restart_after_an_exit_stays_one_process_exited_gap()
+    {
+        await using var supervisor = Create();
+        supervisor.Start();
+
+        var first = await _launcher.NextAsync();
+        _launcher.FailNextStarts(1);
+        first.Exit(1, "boom");
+        await _launcher.NextAsync();
+        await supervisor.StopAsync();
+
+        var gap = Assert.Single(_gaps.Recorded);
+        Assert.Equal(GapReason.ProcessExited, gap.Reason);
+        Assert.Equal("exit code 1: boom", gap.Detail);
+    }
+
+    [Fact]
     public async Task A_gap_that_does_not_end_after_it_starts_is_not_reported()
     {
         await using var supervisor = Create((_, _) => Task.CompletedTask);
@@ -213,11 +247,17 @@ public sealed class CameraRecordingSupervisorTests
     {
         private readonly Channel<FakeProcess> _started = Channel.CreateUnbounded<FakeProcess>();
         private int _count;
+        private int _failures;
+
+        /// <summary>Makes the next <paramref name="count"/> starts throw.</summary>
+        public void FailNextStarts(int count) => Volatile.Write(ref _failures, count);
 
         public int Started => Volatile.Read(ref _count);
 
         public IRecordingProcess Start(CameraId camera, string fileName, IReadOnlyList<string> arguments)
         {
+            if (Interlocked.Decrement(ref _failures) >= 0) throw new InvalidOperationException("ffmpeg not found");
+            Interlocked.Exchange(ref _failures, 0);
             Interlocked.Increment(ref _count);
             var process = new FakeProcess(clock.GetUtcNow());
             _started.Writer.TryWrite(process);
