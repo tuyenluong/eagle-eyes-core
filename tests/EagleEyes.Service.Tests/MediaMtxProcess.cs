@@ -14,11 +14,24 @@ internal static class Prereq
         return dir?.FullName ?? throw new InvalidOperationException("EagleEyes.sln not found above " + AppContext.BaseDirectory);
     }
 
+    /// <summary>
+    /// The pinned MediaMTX binary for the platform the tests are running on.
+    /// </summary>
+    /// <remarks>
+    /// The download scripts lay the release out per platform under <c>.tools/mediamtx/&lt;version&gt;/</c>,
+    /// so the folder and the file name must follow the running platform. A hard-coded
+    /// <c>darwin_arm64</c> path made every test in this file skip on the Windows CI job, which is the
+    /// one platform the product ships on, and a skip reads as green.
+    /// </remarks>
     public static string MediaMtxBinary()
     {
+        var platform = OperatingSystem.IsWindows() ? "windows_amd64"
+            : OperatingSystem.IsMacOS() ? "darwin_arm64"
+            : "linux_amd64";
+        var exe = OperatingSystem.IsWindows() ? "mediamtx.exe" : "mediamtx";
         var path = Environment.GetEnvironmentVariable("EAGLEEYES_MEDIAMTX_BIN")
-            ?? Path.Combine(RepoRoot(), ".tools", "mediamtx", "v1.22.1", "darwin_arm64", "mediamtx");
-        if (!File.Exists(path)) Assert.Skip($"MediaMTX binary not found at {path}; run tools/Bench/stream-rig/download-mediamtx.sh or set EAGLEEYES_MEDIAMTX_BIN.");
+            ?? Path.Combine(RepoRoot(), ".tools", "mediamtx", "v1.22.1", platform, exe);
+        if (!File.Exists(path)) Assert.Skip($"MediaMTX binary not found at {path}; run tools/Bench/stream-rig/download-mediamtx.sh (or .ps1 on Windows) or set EAGLEEYES_MEDIAMTX_BIN.");
         return path;
     }
 

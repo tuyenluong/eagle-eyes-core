@@ -14,6 +14,11 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet build EagleEyes.sln
+        # Without the pinned binary the MediaMTX tests skip themselves, and a skip reads as green on
+        # the one platform the product ships on. The script verifies SHA-256 against the checksums
+        # the release publishes, so a bad download fails the job instead of silently skipping.
+      - name: Download the pinned MediaMTX
+        run: pwsh tools/Bench/stream-rig/download-mediamtx.ps1
       - run: dotnet test --solution EagleEyes.sln --no-build
 
   macos:
@@ -25,4 +30,6 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet build EagleEyes.NonWindows.slnf
+      - name: Download the pinned MediaMTX
+        run: tools/Bench/stream-rig/download-mediamtx.sh
       - run: dotnet test EagleEyes.NonWindows.slnf --no-build
