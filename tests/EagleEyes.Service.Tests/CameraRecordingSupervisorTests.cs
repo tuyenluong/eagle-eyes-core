@@ -208,6 +208,119 @@ public sealed class CameraRecordingSupervisorTests
         Assert.True(sleeping.Exited.IsCompleted);
     }
 
+    private sealed class FakeSegmentWriter : ISegmentIndexWriter
+    {
+        private readonly List<ClosedSegment> _written = [];
+        public bool Throw { get; set; }
+        public int Calls { get; private set; }
+
+        public IReadOnlyList<ClosedSegment> Written
+        {
+            get { lock (_written) return [.. _written]; }
+        }
+
+        public Task<bool> RecordClosedAsync(CameraId camera, ClosedSegment segment, CancellationToken cancellationToken)
+        {
+            Calls++;
+            if (Throw) throw new InvalidOperationException("database down");
+            lock (_written) _written.Add(segment);
+            return Task.FromResult(true);
+        }
+    }
+
+    private sealed class SegmentRig : IAsyncDisposable
+    {
+        private readonly string _folder = Path.Combine(Path.GetTempPath(), "ee-seg-" + Guid.NewGuid().ToString("N"));
+        private readonly SemaphoreSlim _ticks = new(0);
+
+        public SegmentRig(CameraRecordingSupervisorTests t)
+        {
+            Directory.CreateDirectory(_folder);
+            Writer = new FakeSegmentWriter();
+            Supervisor = new CameraRecordingSupervisor(
+                Cam, t._launcher, "ffmpeg", ["-nostdin"], RestartBackoff.CreateDefault(), t._gaps,
+                NullLogger<CameraRecordingSupervisor>.Instance, t._clock,
+                (_, _) => Task.CompletedTask, null, null, Writer, _folder, TimeSpan.FromSeconds(5),
+                async (_, ct) => await _ticks.WaitAsync(ct));
+        }
+
+        public FakeSegmentWriter Writer { get; }
+        public CameraRecordingSupervisor Supervisor { get; }
+
+        public void Touch(DateTimeOffset start) =>
+            File.WriteAllText(Path.Combine(_folder, start.ToString("yyyyMMdd'T'HHmmss'Z'") + ".ts"), "x");
+
+        public void Tick() => _ticks.Release();
+
+        public async ValueTask DisposeAsync()
+        {
+            await Supervisor.DisposeAsync();
+            Directory.Delete(_folder, true);
+        }
+    }
+
+    [Fact]
+    public async Task A_newer_file_closes_the_older_one_and_is_reported_once_even_when_polled_twice()
+    {
+        await using var rig = new SegmentRig(this);
+        rig.Touch(T0);
+        rig.Supervisor.Start();
+        await _launcher.NextAsync();
+
+        rig.Tick();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Empty(rig.Writer.Written);
+
+        rig.Touch(T0.AddSeconds(2));
+        rig.Tick();
+        await UntilAsync(() => rig.Writer.Written.Count == 1);
+        rig.Tick();
+        rig.Tick();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        var seg = Assert.Single(rig.Writer.Written);
+        Assert.Equal(T0, seg.StartedAt);
+        Assert.Equal(T0.AddSeconds(2), seg.EndedAt);
+        Assert.Equal(1, rig.Writer.Calls);
+    }
+
+    [Fact]
+    public async Task A_child_exit_closes_the_last_file()
+    {
+        await using var rig = new SegmentRig(this);
+        rig.Touch(T0);
+        rig.Supervisor.Start();
+        var child = await _launcher.NextAsync();
+        _clock.Advance(TimeSpan.FromSeconds(3));
+        child.Exit(1, "boom");
+
+        await UntilAsync(() => rig.Writer.Written.Count == 1);
+        var seg = rig.Writer.Written[0];
+        Assert.Equal(T0, seg.StartedAt);
+        Assert.Equal(T0.AddSeconds(3), seg.EndedAt);
+    }
+
+    [Fact]
+    public async Task A_writer_that_throws_does_not_stop_the_supervisor()
+    {
+        await using var rig = new SegmentRig(this);
+        rig.Writer.Throw = true;
+        rig.Touch(T0);
+        rig.Touch(T0.AddSeconds(2));
+        rig.Supervisor.Start();
+        var first = await _launcher.NextAsync();
+
+        rig.Tick();
+        await UntilAsync(() => rig.Writer.Calls >= 1);
+        rig.Writer.Throw = false;
+        rig.Tick();
+        await UntilAsync(() => rig.Writer.Written.Count == 1);
+
+        first.Exit(1, null);
+        await _launcher.NextAsync();
+        Assert.True(rig.Supervisor.Status.Running || _launcher.Started >= 2);
+    }
+
     private sealed class ManualClock(DateTimeOffset start) : TimeProvider
     {
         private long _ticks = start.UtcTicks;

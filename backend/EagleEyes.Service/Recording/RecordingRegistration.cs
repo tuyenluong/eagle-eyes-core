@@ -26,6 +26,7 @@ public static class RecordingRegistration
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IRecordingProcessLauncher, OsRecordingProcessLauncher>();
         services.TryAddSingleton<IRecordingGapSink, DbRecordingGapSink>();
+        services.TryAddSingleton<ISegmentIndexWriter, DbSegmentIndexWriter>();
         services.AddSingleton<FfmpegRecorder>();
         services.AddSingleton<IRecorder>(sp =>
         {

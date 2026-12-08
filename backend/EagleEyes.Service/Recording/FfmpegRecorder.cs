@@ -24,6 +24,8 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly Func<TimeSpan, CancellationToken, Task>? _delay;
     private readonly IRecordingProcessInspector _inspector;
+    private readonly ISegmentIndexWriter? _segments;
+    private readonly Func<TimeSpan, CancellationToken, Task>? _pollDelay;
     private readonly Lock _gate = new();
     private readonly Dictionary<CameraId, CameraRecordingSupervisor> _supervisors = [];
     private bool _disposed;
@@ -42,7 +44,27 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
         IOptions<RecordingOptions> options,
         ILoggerFactory loggers,
         TimeProvider timeProvider)
-        : this(cameras, launcher, gaps, options, loggers, timeProvider, null)
+        : this(cameras, launcher, gaps, options, loggers, timeProvider, (Func<TimeSpan, CancellationToken, Task>?)null)
+    {
+    }
+
+    /// <summary>Creates the recorder that also indexes each closed segment.</summary>
+    /// <param name="cameras">Where a camera's MediaMTX path name is looked up.</param>
+    /// <param name="launcher">Starts the FFmpeg processes.</param>
+    /// <param name="gaps">Where outages are reported.</param>
+    /// <param name="options">The recording options.</param>
+    /// <param name="loggers">The logger factory.</param>
+    /// <param name="timeProvider">The clock.</param>
+    /// <param name="segments">Where closed segments are indexed.</param>
+    public FfmpegRecorder(
+        ICameraSource cameras,
+        IRecordingProcessLauncher launcher,
+        IRecordingGapSink gaps,
+        IOptions<RecordingOptions> options,
+        ILoggerFactory loggers,
+        TimeProvider timeProvider,
+        ISegmentIndexWriter segments)
+        : this(cameras, launcher, gaps, options, loggers, timeProvider, null, null, segments)
     {
     }
 
@@ -63,8 +85,12 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
         ILoggerFactory loggers,
         TimeProvider timeProvider,
         Func<TimeSpan, CancellationToken, Task>? delay,
-        IRecordingProcessInspector? inspector = null)
+        IRecordingProcessInspector? inspector = null,
+        ISegmentIndexWriter? segments = null,
+        Func<TimeSpan, CancellationToken, Task>? pollDelay = null)
     {
+        _segments = segments;
+        _pollDelay = pollDelay;
         ArgumentNullException.ThrowIfNull(options);
         _cameras = cameras ?? throw new ArgumentNullException(nameof(cameras));
         _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
@@ -123,7 +149,11 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
                 _time,
                 _delay,
                 FfmpegRecordingArguments.ChildEnvironment,
-                RecordingPidFile.ForFolder(folder, _inspector, supervisorLogger));
+                RecordingPidFile.ForFolder(folder, _inspector, supervisorLogger),
+                _segments,
+                folder,
+                null,
+                _pollDelay);
             _supervisors.Add(camera, supervisor);
             supervisor.Start();
         }

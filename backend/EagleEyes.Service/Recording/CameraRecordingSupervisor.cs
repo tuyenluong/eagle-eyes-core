@@ -44,6 +44,12 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly RecordingPidFile? _pidFile;
+    private readonly ISegmentIndexWriter? _segments;
+    private readonly string? _segmentFolder;
+    private readonly SegmentContainer _container;
+    private readonly TimeSpan _pollInterval;
+    private readonly Func<TimeSpan, CancellationToken, Task> _pollDelay;
+    private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private CancellationTokenSource? _stop;
     private Task? _loop;
@@ -60,6 +66,11 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     /// <param name="timeProvider">The clock.</param>
     /// <param name="delay">Waits out a backoff; defaults to a delay on <paramref name="timeProvider"/>.</param>
     /// <param name="environment">Extra environment variables for the process, or null for none.</param>
+    /// <param name="segments">Where closed segments are indexed, or null to index none.</param>
+    /// <param name="segmentFolder">The camera's output folder polled for segment files; needed with <paramref name="segments"/>.</param>
+    /// <param name="pollInterval">How often the folder is polled while a child runs; defaults to 5 s.</param>
+    /// <param name="pollDelay">Waits out a poll interval; defaults to a delay on <paramref name="timeProvider"/>.</param>
+    /// <param name="container">The segment container, which fixes the file extension.</param>
     /// <param name="pidFile">
     /// Where the running child's pid is kept so a later run can kill it if this one dies without
     /// stopping it, or null to keep none.
@@ -75,8 +86,18 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         TimeProvider timeProvider,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
         IReadOnlyDictionary<string, string>? environment = null,
-        RecordingPidFile? pidFile = null)
+        RecordingPidFile? pidFile = null,
+        ISegmentIndexWriter? segments = null,
+        string? segmentFolder = null,
+        TimeSpan? pollInterval = null,
+        Func<TimeSpan, CancellationToken, Task>? pollDelay = null,
+        SegmentContainer container = SegmentContainer.MpegTs)
     {
+        _segments = segments;
+        _segmentFolder = segmentFolder;
+        _container = container;
+        _pollInterval = pollInterval ?? TimeSpan.FromSeconds(5);
+        _pollDelay = pollDelay ?? ((d, ct) => Task.Delay(d, timeProvider, ct));
         Camera = camera;
         _launcher = launcher;
         _fileName = fileName;
@@ -200,8 +221,20 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                         outageDetail = null;
                     }
 
-                    var exit = await child.Exited.WaitAsync(stopping).ConfigureAwait(false);
+                    using var pollStop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+                    var poller = PollAsync(pollStop.Token);
+                    RecordingProcessExit exit;
+                    try
+                    {
+                        exit = await child.Exited.WaitAsync(stopping).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        await pollStop.CancelAsync().ConfigureAwait(false);
+                        await poller.ConfigureAwait(false);
+                    }
                     var exitedAt = _time.GetUtcNow();
+                    await ScanAsync(exitedAt, CancellationToken.None).ConfigureAwait(false);
                     SetStarted(null);
                     outageStart = exitedAt;
                     outageReason = GapReason.ProcessExited;
@@ -214,6 +247,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                 catch (OperationCanceledException) when (stopping.IsCancellationRequested)
                 {
                     await child.KillAsync(CancellationToken.None).ConfigureAwait(false);
+                    await ScanAsync(_time.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
                     SetStarted(null);
                     return;
                 }
@@ -224,6 +258,53 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             }
 
             if (!await WaitAsync(delay, stopping).ConfigureAwait(false)) return;
+        }
+    }
+
+    private async Task PollAsync(CancellationToken token)
+    {
+        if (_segments is null || _segmentFolder is null) return;
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await _pollDelay(_pollInterval, token).ConfigureAwait(false);
+                await ScanAsync(null, token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+    }
+
+    // Reports each newly closed segment once. A writer failure is logged; it is retried on the next scan.
+    private async Task ScanAsync(DateTimeOffset? exitedAt, CancellationToken token)
+    {
+        if (_segments is null || _segmentFolder is null) return;
+        IReadOnlyList<ClosedSegment> closed;
+        try
+        {
+            if (!Directory.Exists(_segmentFolder)) return;
+            closed = SegmentCloseDetector.Detect(Directory.EnumerateFiles(_segmentFolder), _container, exitedAt);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Could not list the segment folder for camera {Camera}", Camera);
+            return;
+        }
+
+        foreach (var segment in closed)
+        {
+            if (_reported.Contains(segment.Path)) continue;
+            try
+            {
+                await _segments.RecordClosedAsync(Camera, segment, token).ConfigureAwait(false);
+                _reported.Add(segment.Path);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "Could not index segment {Path} for camera {Camera}", segment.Path, Camera);
+            }
         }
     }
 
