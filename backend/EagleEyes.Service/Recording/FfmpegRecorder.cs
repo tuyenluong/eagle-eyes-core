@@ -10,7 +10,8 @@ namespace EagleEyes.Service.Recording;
 /// </summary>
 /// <remarks>
 /// Disposing the recorder stops every supervisor and waits for each child to be gone, so the service
-/// shutting down never leaves a process recording.
+/// shutting down never leaves a process recording. A child left behind by a run that died without
+/// stopping is found through its <see cref="RecordingPidFile"/> and killed before a new one starts.
 /// </remarks>
 public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
 {
@@ -22,6 +23,7 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
     private readonly ILogger<FfmpegRecorder> _logger;
     private readonly TimeProvider _time;
     private readonly Func<TimeSpan, CancellationToken, Task>? _delay;
+    private readonly IRecordingProcessInspector _inspector;
     private readonly Lock _gate = new();
     private readonly Dictionary<CameraId, CameraRecordingSupervisor> _supervisors = [];
     private bool _disposed;
@@ -52,6 +54,7 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
     /// <param name="loggers">The logger factory.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="delay">Waits out a restart backoff, or null for a delay on <paramref name="timeProvider"/>.</param>
+    /// <param name="inspector">Finds and kills a process a previous run left recording, or null for the real one.</param>
     internal FfmpegRecorder(
         ICameraSource cameras,
         IRecordingProcessLauncher launcher,
@@ -59,7 +62,8 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
         IOptions<RecordingOptions> options,
         ILoggerFactory loggers,
         TimeProvider timeProvider,
-        Func<TimeSpan, CancellationToken, Task>? delay)
+        Func<TimeSpan, CancellationToken, Task>? delay,
+        IRecordingProcessInspector? inspector = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         _cameras = cameras ?? throw new ArgumentNullException(nameof(cameras));
@@ -70,6 +74,7 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
         _logger = loggers.CreateLogger<FfmpegRecorder>();
         _time = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _delay = delay;
+        _inspector = inspector ?? OsRecordingProcessInspector.Instance;
 
         var problems = RecordingOptionsValidator.Problems(_options);
         if (problems.Count > 0)
@@ -104,7 +109,9 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_supervisors.ContainsKey(camera)) return;
 
-            Directory.CreateDirectory(Path.Combine(_options.OutputRoot, camera.Value));
+            var folder = Path.Combine(_options.OutputRoot, camera.Value);
+            Directory.CreateDirectory(folder);
+            var supervisorLogger = _loggers.CreateLogger<CameraRecordingSupervisor>();
             var supervisor = new CameraRecordingSupervisor(
                 camera,
                 _launcher,
@@ -112,10 +119,11 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
                 arguments,
                 RestartBackoff.CreateDefault(),
                 _gaps,
-                _loggers.CreateLogger<CameraRecordingSupervisor>(),
+                supervisorLogger,
                 _time,
                 _delay,
-                FfmpegRecordingArguments.ChildEnvironment);
+                FfmpegRecordingArguments.ChildEnvironment,
+                RecordingPidFile.ForFolder(folder, _inspector, supervisorLogger));
             _supervisors.Add(camera, supervisor);
             supervisor.Start();
         }

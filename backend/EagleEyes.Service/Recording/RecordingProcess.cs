@@ -14,6 +14,9 @@ public interface IRecordingProcess : IAsyncDisposable
     /// <summary>When the process was started.</summary>
     DateTimeOffset StartedUtc { get; }
 
+    /// <summary>The operating-system pid, or null when there is no real process behind this one.</summary>
+    int? ProcessId => null;
+
     /// <summary>Completes when the process has exited, however it ended.</summary>
     Task<RecordingProcessExit> Exited { get; }
 
@@ -111,6 +114,8 @@ public sealed class OsRecordingProcessLauncher(TimeProvider timeProvider) : IRec
 
         public DateTimeOffset StartedUtc { get; private set; }
 
+        public int? ProcessId { get; private set; }
+
         public Task<RecordingProcessExit> Exited => _exited!;
 
         public void OnErrorLine(string? line)
@@ -121,6 +126,7 @@ public sealed class OsRecordingProcessLauncher(TimeProvider timeProvider) : IRec
         public void Begin(DateTimeOffset startedUtc)
         {
             StartedUtc = startedUtc;
+            ProcessId = process.Id;
             process.BeginErrorReadLine();
             _exited = WaitAsync();
         }

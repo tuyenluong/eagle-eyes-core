@@ -43,6 +43,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly RecordingPidFile? _pidFile;
     private readonly Lock _gate = new();
     private CancellationTokenSource? _stop;
     private Task? _loop;
@@ -59,6 +60,10 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     /// <param name="timeProvider">The clock.</param>
     /// <param name="delay">Waits out a backoff; defaults to a delay on <paramref name="timeProvider"/>.</param>
     /// <param name="environment">Extra environment variables for the process, or null for none.</param>
+    /// <param name="pidFile">
+    /// Where the running child's pid is kept so a later run can kill it if this one dies without
+    /// stopping it, or null to keep none.
+    /// </param>
     public CameraRecordingSupervisor(
         CameraId camera,
         IRecordingProcessLauncher launcher,
@@ -69,7 +74,8 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         ILogger<CameraRecordingSupervisor> logger,
         TimeProvider timeProvider,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
-        IReadOnlyDictionary<string, string>? environment = null)
+        IReadOnlyDictionary<string, string>? environment = null,
+        RecordingPidFile? pidFile = null)
     {
         Camera = camera;
         _launcher = launcher;
@@ -81,6 +87,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         _logger = logger;
         _time = timeProvider;
         _delay = delay ?? ((d, ct) => Task.Delay(d, timeProvider, ct));
+        _pidFile = pidFile;
     }
 
     /// <summary>The camera this supervisor records.</summary>
@@ -143,6 +150,19 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         DateTimeOffset? outageStart = null;
         string? outageDetail = null;
 
+        // A child a previous run left recording must be gone before this one starts a second.
+        if (_pidFile is not null)
+        {
+            try
+            {
+                await _pidFile.ReclaimAsync(stopping).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+            {
+                return;
+            }
+        }
+
         while (!stopping.IsCancellationRequested)
         {
             IRecordingProcess child;
@@ -165,6 +185,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             await using (child.ConfigureAwait(false))
             {
                 SetStarted(child.StartedUtc);
+                if (child.ProcessId is { } pid) _pidFile?.Write(pid);
                 try
                 {
                     if (outageStart is { } start)
@@ -189,6 +210,10 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                     await child.KillAsync(CancellationToken.None).ConfigureAwait(false);
                     SetStarted(null);
                     return;
+                }
+                finally
+                {
+                    _pidFile?.Delete();
                 }
             }
 
