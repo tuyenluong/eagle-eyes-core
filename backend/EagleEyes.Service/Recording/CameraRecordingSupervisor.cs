@@ -82,9 +82,10 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     /// run was writing when it died. Defaults to the file system's last-write time.
     /// </param>
     /// <param name="sizeOf">
-    /// Reads a file's size in bytes, or null when unknown; a leftover known to be empty is skipped by the
-    /// startup sweep, and so is the newest file when a child exits or is stopped. Defaults to the file
-    /// system's length.
+    /// Reads a file's size in bytes, or null when unknown. A closed file known to be empty gets no index
+    /// row: its span is reported as an Unknown gap, except that an empty newest file (when a child exits
+    /// or is stopped, or newer than every non-empty leftover in the startup sweep) is simply skipped.
+    /// Defaults to the file system's length.
     /// </param>
     public CameraRecordingSupervisor(
         CameraId camera,
@@ -353,14 +354,18 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     // Indexes the segment files a previous run left in the folder. The newest was still being written
     // when that run ended, so it closes at its last-write time. Returns that time, which is when
     // recording stopped, or null when there was no leftover or its time is unknown.
-    // An empty leftover holds no video and, when it is the newest, its last-write time is its creation
-    // time, so it is skipped: the newest non-empty leftover closes at its own last-write time instead.
-    // A file whose size cannot be read is kept. When every leftover is empty, no row is written and
-    // the newest empty file's last-write time is returned, the last moment the previous run was seen.
+    // An empty leftover holds no video. One newer than the newest non-empty leftover is dropped before
+    // closing (when it is the newest, its last-write time is its creation time), so the newest non-empty
+    // leftover closes at its own last-write time instead. One older than that stays in the input, so the
+    // file before it ends at its start rather than absorbing its time; it gets no row, and its span is
+    // reported once as an Unknown gap. A file whose size cannot be read is kept and indexed. When every
+    // leftover is empty, no row is written and the newest empty file's last-write time is returned, the
+    // last moment the previous run was seen.
     private async Task<DateTimeOffset?> SweepLeftoversAsync(CancellationToken token)
     {
         if (_segments is null || _segmentFolder is null) return null;
         List<(string Path, DateTimeOffset Stamp)> leftovers = [];
+        HashSet<string> empty = new(StringComparer.Ordinal);
         DateTimeOffset? newestEnd;
         IReadOnlyList<ClosedSegment> closed;
         try
@@ -372,27 +377,39 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             }
 
             if (leftovers.Count == 0) return null;
-            List<(string Path, DateTimeOffset Stamp)> kept = [];
             foreach (var leftover in leftovers)
             {
-                if (_sizeOf(leftover.Path) == 0)
-                {
-                    _logger.LogWarning("Skipping empty leftover segment {Path} for camera {Camera}", leftover.Path, Camera);
-                }
-                else
-                {
-                    kept.Add(leftover);
-                }
+                if (_sizeOf(leftover.Path) == 0) empty.Add(leftover.Path);
             }
 
-            if (kept.Count == 0)
+            var nonEmpty = leftovers.Where(l => !empty.Contains(l.Path)).ToList();
+            if (nonEmpty.Count == 0)
             {
+                foreach (var (path, _) in leftovers)
+                {
+                    _logger.LogWarning("Skipping empty leftover segment {Path} for camera {Camera}", path, Camera);
+                }
+
                 newestEnd = _lastWriteTimeOf(leftovers.MaxBy(l => l.Stamp).Path);
                 closed = [];
             }
             else
             {
-                newestEnd = _lastWriteTimeOf(kept.MaxBy(l => l.Stamp).Path);
+                var newest = nonEmpty.MaxBy(l => l.Stamp);
+                List<(string Path, DateTimeOffset Stamp)> kept = [];
+                foreach (var leftover in leftovers)
+                {
+                    if (!empty.Contains(leftover.Path) || leftover.Stamp < newest.Stamp)
+                    {
+                        kept.Add(leftover);
+                    }
+                    else
+                    {
+                        _logger.LogWarning("Skipping empty leftover segment {Path} for camera {Camera}", leftover.Path, Camera);
+                    }
+                }
+
+                newestEnd = _lastWriteTimeOf(newest.Path);
                 closed = SegmentCloseDetector.Detect(kept.Select(l => l.Path), _container, newestEnd, CreationTimeOf);
             }
         }
@@ -410,6 +427,12 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
 
         foreach (var segment in closed)
         {
+            if (empty.Contains(segment.Path))
+            {
+                await ReportEmptySegmentAsync(segment, token).ConfigureAwait(false);
+                continue;
+            }
+
             try
             {
                 await _segments.RecordClosedAsync(Camera, segment, token).ConfigureAwait(false);
@@ -426,8 +449,10 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     // Reports each newly closed segment once. A writer failure is logged; it is retried on the next scan.
     // At a final scan (exitedAt set) the newest file is closed at exitedAt, unless it is known to be
     // empty: the child opened it but wrote nothing, so it is never written and the older file still ends
-    // at its start. A size that cannot be read keeps the row. Returns where recorded data ended: the
-    // skipped file's start, otherwise exitedAt.
+    // at its start. Any other closed file known to be empty gets no row, since a row would claim video
+    // that does not exist; its span is reported once as an Unknown gap instead, and is not retried when
+    // that write fails. A size that cannot be read keeps the row. Returns where recorded data ended: the
+    // skipped newest file's start, otherwise exitedAt.
     private async Task<DateTimeOffset?> ScanAsync(DateTimeOffset? exitedAt, CancellationToken token)
     {
         if (_segments is null || _segmentFolder is null) return exitedAt;
@@ -450,14 +475,22 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         foreach (var segment in closed)
         {
             if (_reported.Contains(segment.Path)) continue;
-            if (newestStamp is { } newest
+            var isEmpty = _sizeOf(segment.Path) == 0;
+            if (isEmpty
+                && newestStamp is { } newest
                 && SegmentCloseDetector.TryParseStart(segment.Path, _container, out var stamp)
-                && stamp == newest
-                && _sizeOf(segment.Path) == 0)
+                && stamp == newest)
             {
                 _logger.LogWarning("Skipping empty last segment {Path} for camera {Camera}", segment.Path, Camera);
                 _reported.Add(segment.Path);
                 dataEnd = segment.StartedAt;
+                continue;
+            }
+
+            if (isEmpty)
+            {
+                await ReportEmptySegmentAsync(segment, token).ConfigureAwait(false);
+                _reported.Add(segment.Path);
                 continue;
             }
 
@@ -502,6 +535,18 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         {
             return false;
         }
+    }
+
+    // A closed segment file that is empty holds no video, so its span is a gap rather than a row. The
+    // detail carries the file name only, never the folder.
+    private async Task ReportEmptySegmentAsync(ClosedSegment segment, CancellationToken token)
+    {
+        var name = Path.GetFileName(segment.Path);
+        _logger.LogWarning(
+            "Segment {Name} for camera {Camera} is empty; recording {Start} to {End} as a gap",
+            name, Camera, segment.StartedAt, segment.EndedAt);
+        await ReportGapAsync(segment.StartedAt, segment.EndedAt, GapReason.Unknown, $"empty segment file {name}", token)
+            .ConfigureAwait(false);
     }
 
     private async Task ReportGapAsync(DateTimeOffset start, DateTimeOffset end, GapReason reason, string? detail, CancellationToken stopping)
