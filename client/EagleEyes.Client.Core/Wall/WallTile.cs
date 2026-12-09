@@ -4,6 +4,10 @@ namespace EagleEyes.Client.Core.Wall;
 public sealed class WallTile : IDisposable
 {
     private readonly ITileDecoder _decoder;
+    private long _lastToken;
+
+    // Token of the open whose callbacks count; 0 (never issued) when nothing is open.
+    private long _currentToken;
 
     internal WallTile(int index, ITileDecoder decoder, TileStateMachine machine)
     {
@@ -30,14 +34,14 @@ public sealed class WallTile : IDisposable
         }
         Release();
         Machine.Assign(cameraId, kind);
-        _decoder.Open(cameraId, kind);
+        OpenDecoder(cameraId, kind);
     }
 
     internal void Release()
     {
         if (Machine.Release())
         {
-            _decoder.Close();
+            CloseDecoder();
         }
     }
 
@@ -46,7 +50,7 @@ public sealed class WallTile : IDisposable
         Machine.Tick();
         if (Machine.State == TileState.Failed && Machine.CameraId is { } cameraId && Machine.Retry())
         {
-            _decoder.Open(cameraId, Machine.Stream);
+            OpenDecoder(cameraId, Machine.Stream);
         }
     }
 
@@ -55,20 +59,47 @@ public sealed class WallTile : IDisposable
         _decoder.FrameDecoded -= OnFrameDecoded;
         _decoder.Failed -= OnDecoderFailed;
         Machine.StateChanged -= OnStateChanged;
-        _decoder.Close();
+        CloseDecoder();
         _decoder.Dispose();
     }
 
-    private void OnFrameDecoded(object? sender, EventArgs e) => Machine.OnFrame();
+    private void OpenDecoder(string cameraId, StreamKind kind)
+    {
+        var token = Interlocked.Increment(ref _lastToken);
+        Interlocked.Exchange(ref _currentToken, token);
+        _decoder.Open(cameraId, kind, token);
+    }
 
-    private void OnDecoderFailed(object? sender, TileDecoderErrorEventArgs e) => Machine.OnError(e.Reason);
+    private void CloseDecoder()
+    {
+        Interlocked.Exchange(ref _currentToken, 0);
+        _decoder.Close();
+    }
+
+    private bool IsCurrent(long token) => token != 0 && Interlocked.Read(ref _currentToken) == token;
+
+    private void OnFrameDecoded(object? sender, TileFrameEventArgs e)
+    {
+        if (IsCurrent(e.OpenToken))
+        {
+            Machine.OnFrame();
+        }
+    }
+
+    private void OnDecoderFailed(object? sender, TileDecoderErrorEventArgs e)
+    {
+        if (IsCurrent(e.OpenToken))
+        {
+            Machine.OnError(e.Reason);
+        }
+    }
 
     // A failed stream is closed at once so it holds no decoder resources while it waits for its backoff.
     private void OnStateChanged(object? sender, TileStateChangedEventArgs e)
     {
         if (e.NewState == TileState.Failed)
         {
-            _decoder.Close();
+            CloseDecoder();
         }
     }
 }

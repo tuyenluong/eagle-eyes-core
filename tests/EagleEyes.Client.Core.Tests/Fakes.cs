@@ -21,16 +21,20 @@ internal sealed class FakeDecoder(int slot) : ITileDecoder
     public StreamKind Stream { get; private set; }
     public int OpenCount { get; private set; }
 
-    public event EventHandler? FrameDecoded;
+    /// <summary>Token of the latest open; stays set after <see cref="Close"/> so a test can replay it as a late callback.</summary>
+    public long LastToken { get; private set; }
+
+    public event EventHandler<TileFrameEventArgs>? FrameDecoded;
     public event EventHandler<TileDecoderErrorEventArgs>? Failed;
 
-    public void Open(string cameraId, StreamKind kind)
+    public void Open(string cameraId, StreamKind kind, long openToken)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         IsOpen = true;
         CameraId = cameraId;
         Stream = kind;
         OpenCount++;
+        LastToken = openToken;
     }
 
     public void Close()
@@ -45,11 +49,16 @@ internal sealed class FakeDecoder(int slot) : ITileDecoder
     {
         if (IsOpen)
         {
-            FrameDecoded?.Invoke(this, EventArgs.Empty);
+            FrameDecoded?.Invoke(this, new TileFrameEventArgs(LastToken));
         }
     }
 
-    public void EmitError(string reason) => Failed?.Invoke(this, new TileDecoderErrorEventArgs(reason));
+    /// <summary>Raises a frame callback with any token, open or not, as a late decoder thread would.</summary>
+    public void EmitFrame(long token) => FrameDecoded?.Invoke(this, new TileFrameEventArgs(token));
+
+    public void EmitError(string reason) => Failed?.Invoke(this, new TileDecoderErrorEventArgs(reason, LastToken));
+
+    public void EmitError(string reason, long token) => Failed?.Invoke(this, new TileDecoderErrorEventArgs(reason, token));
 }
 
 internal sealed class FakeDecoderFactory : ITileDecoderFactory
