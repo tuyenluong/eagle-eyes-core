@@ -11,6 +11,7 @@ namespace EagleEyes.Service
     using EagleEyes.Service.Events;
     using EagleEyes.Service.Clips;
     using EagleEyes.Service.MediaServer;
+    using EagleEyes.Service.Playback;
     using EagleEyes.Service.Recording;
     using EagleEyes.Service.Retention;
     using Microsoft.Extensions.Options;
@@ -85,6 +86,7 @@ namespace EagleEyes.Service
                 qos = bus.Value.QualityOfService,
                 counters = counters.Snapshot(),
             }));
+            app.MapPlayback();
             app.MapGrpcService<CameraGrpcService>();
             return app;
         }
