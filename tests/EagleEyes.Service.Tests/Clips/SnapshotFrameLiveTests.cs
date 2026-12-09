@@ -84,4 +84,38 @@ public sealed class SnapshotFrameLiveTests : IDisposable
         Console.WriteLine($"LIVE snapshot seg{segment} frame {frameInSegment}: MAD event {atEvent:0.00}, previous {before:0.00}, next {after:0.00}");
         Assert.True(atEvent * 4 < Math.Min(before, after), $"event {atEvent}, previous {before}, next {after}");
     }
+
+    [Fact]
+    public async Task Event_inside_the_last_frame_interval_gives_the_last_frame_of_the_segment()
+    {
+        var ffmpeg = Find("ffmpeg");
+        if (ffmpeg is null) return;
+        var encoders = System.Text.Encoding.UTF8.GetString(await Run(ffmpeg, "-hide_banner", "-encoders"));
+        var filters = System.Text.Encoding.UTF8.GetString(await Run(ffmpeg, "-hide_banner", "-filters"));
+        if (!encoders.Contains("libx264", StringComparison.Ordinal) || !filters.Contains(" geq ", StringComparison.Ordinal)) return;
+
+        Directory.CreateDirectory(_dir);
+        var wrote = await Run(ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+            "-i", $"nullsrc=size={Width}x{Height}:rate={Fps}:duration=9,geq=lum='mod(N*37+X,256)':cb=128:cr=128",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-crf", "10", "-force_key_frames", "expr:gte(t,n_forced*1)",
+            "-f", "segment", "-segment_format", "mpegts", "-segment_time", "3", "-reset_timestamps", "1", Path.Combine(_dir, "seg%d.ts"));
+        Assert.Empty(wrote);
+
+        var segmentPath = Path.Combine(_dir, "seg1.ts");
+        var frameSize = Width * Height;
+        var all = await Gray(ffmpeg, segmentPath);
+        Assert.Equal(SegmentFrames * frameSize, all.Length);
+        byte[] Frame(int i) => all.AsSpan(i * frameSize, frameSize).ToArray();
+
+        var snapshot = Path.Combine(_dir, "snap.jpg");
+        var cutter = new FfmpegClipCutter(ffmpeg);
+        await cutter.ExtractSnapshotAsync(segmentPath, TimeSpan.FromSeconds(2.98), snapshot, Ct);
+        var snap = await Gray(ffmpeg, snapshot);
+        Assert.Equal(frameSize, snap.Length);
+
+        var last = MeanAbsDiff(snap, Frame(SegmentFrames - 1));
+        var previous = MeanAbsDiff(snap, Frame(SegmentFrames - 2));
+        Console.WriteLine($"LIVE snapshot at 2.98 s of a 3 s segment: MAD last frame {last:0.00}, previous frame {previous:0.00}");
+        Assert.True(last * 4 < previous, $"last {last}, previous {previous}");
+    }
 }

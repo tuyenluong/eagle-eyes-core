@@ -98,14 +98,31 @@ public sealed class FfmpegClipCutter
     /// <param name="outputPath">The JPEG to write; replaced if present.</param>
     /// <param name="cancellationToken">Cancels the extraction.</param>
     /// <returns>A task that completes when the file is written.</returns>
-    public Task ExtractSnapshotAsync(string segmentPath, TimeSpan offset, string outputPath, CancellationToken cancellationToken)
+    public async Task ExtractSnapshotAsync(string segmentPath, TimeSpan offset, string outputPath, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(segmentPath);
         ArgumentException.ThrowIfNullOrEmpty(outputPath);
-        return RunAsync(_ffmpeg,
+        try
+        {
+            await SnapshotAtAsync(segmentPath, offset, outputPath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException) when (offset > TimeSpan.Zero)
+        {
+            // Constraint: an offset inside the last frame interval of a file is past that frame's start time, and with
+            // output seeking (-ss after -i) ffmpeg drops every frame before it, so it writes nothing. The frame on screen
+            // at that moment is the file's last frame. Seek half a second earlier and let the image2 muxer overwrite the
+            // JPEG (-update 1) with every later frame, so the file ends up holding the segment's last frame.
+            var earlier = offset - TimeSpan.FromSeconds(0.5);
+            await RunAsync(_ffmpeg,
+                ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", segmentPath, "-ss", Seconds(earlier < TimeSpan.Zero ? 0 : earlier.TotalSeconds), "-update", "1", "-q:v", "3", outputPath],
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private Task SnapshotAtAsync(string segmentPath, TimeSpan offset, string outputPath, CancellationToken cancellationToken) =>
+        RunAsync(_ffmpeg,
             ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", segmentPath, "-ss", Seconds(offset.TotalSeconds), "-frames:v", "1", "-q:v", "3", outputPath],
             cancellationToken);
-    }
 
     private async Task<double> StartTimeAsync(string path, CancellationToken ct)
     {
