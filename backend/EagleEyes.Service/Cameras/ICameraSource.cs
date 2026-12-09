@@ -18,3 +18,27 @@ public interface ICameraSource
     /// <summary>Returns all known cameras, enabled or not.</summary>
     Task<IReadOnlyList<CameraInfo>> ListAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>Outcome of a camera write that can be refused for a reason the caller can act on.</summary>
+public enum CameraWriteResult
+{
+    /// <summary>The write was applied.</summary>
+    Ok,
+    /// <summary>The id or stream path is already used (a removed camera still reserves both).</summary>
+    Duplicate,
+    /// <summary>No active camera has that id.</summary>
+    NotFound,
+}
+
+/// <summary>Writes to the camera list. Implemented only by the database-backed source.</summary>
+public interface ICameraStore
+{
+    /// <summary>Adds a camera; <see cref="CameraWriteResult.Duplicate"/> when the id or stream path is taken.</summary>
+    Task<CameraWriteResult> AddAsync(CameraInfo camera, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes a camera. Deleted when nothing references it; otherwise marked removed so segments, gaps, events
+    /// and clips stay until retention removes them.
+    /// </summary>
+    Task<CameraWriteResult> RemoveAsync(string id, CancellationToken cancellationToken);
+}

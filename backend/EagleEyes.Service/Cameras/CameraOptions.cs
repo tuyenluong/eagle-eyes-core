@@ -6,6 +6,15 @@ public sealed class CameraOptions
     /// <summary>Configuration section name.</summary>
     public const string SectionName = "Cameras";
 
+    /// <summary>"Configuration" (default): cameras come from <see cref="Items"/>. "Database": cameras live in the database and can be added and removed over gRPC.</summary>
+    public string Source { get; set; } = ConfigurationSource;
+
+    /// <summary>Value of <see cref="Source"/> that reads <see cref="Items"/>.</summary>
+    public const string ConfigurationSource = "Configuration";
+
+    /// <summary>Value of <see cref="Source"/> that uses the database.</summary>
+    public const string DatabaseSource = "Database";
+
     /// <summary>The configured cameras.</summary>
     public List<CameraEntry> Items { get; set; } = [];
 }

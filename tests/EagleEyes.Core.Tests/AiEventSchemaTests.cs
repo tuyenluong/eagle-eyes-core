@@ -85,7 +85,7 @@ public class AiEventSchemaTests
         var methods = VmsService.Descriptor.Methods.Select(m => m.Name).ToArray();
 
         Assert.Equal(["StreamEvents", "GetConfig"], methods);
-        Assert.Equal(["ListCameras"], CameraService.Descriptor.Methods.Select(m => m.Name).ToArray());
+        Assert.Equal(["ListCameras", "AddCamera", "RemoveCamera"], CameraService.Descriptor.Methods.Select(m => m.Name).ToArray());
     }
 
     [Fact]

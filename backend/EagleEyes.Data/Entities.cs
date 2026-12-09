@@ -27,6 +27,13 @@ public sealed class Camera
     public string? MacAddress { get; set; }
     public string? SerialNumber { get; set; }
     public bool Enabled { get; set; } = true;
+    /// <summary>MediaMTX path the client pulls from. Unique; null for rows created before the camera API.</summary>
+    public string? StreamPath { get; set; }
+    /// <summary>
+    /// Set when an operator removed the camera while segments or events still reference it. The row stays so
+    /// that footage and events stay intact until retention removes them; the camera leaves the camera list.
+    /// </summary>
+    public DateTimeOffset? RemovedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Site? Site { get; set; }
     public List<CameraStream> Streams { get; set; } = [];

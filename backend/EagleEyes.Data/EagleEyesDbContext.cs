@@ -141,6 +141,7 @@ public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> opti
             e.HasOne(x => x.Site).WithMany(s => s.Cameras).HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.SiteId).HasDatabaseName("ix_cameras_site_id");
             e.HasIndex(x => x.EndpointUuid).IsUnique().HasDatabaseName("ux_cameras_endpoint_uuid");
+            e.HasIndex(x => x.StreamPath).IsUnique().HasDatabaseName("ux_cameras_stream_path");
         });
 
         b.Entity<CameraStream>(e =>

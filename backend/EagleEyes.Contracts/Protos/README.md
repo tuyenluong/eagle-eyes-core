@@ -53,3 +53,28 @@ Every request message has `uint32 schema_version = 1`. `0` (unset) is refused, a
 server does not read. The server checks it before doing anything else, through the one helper
 `SchemaVersionGate.Require` in the Service project, and answers `FAILED_PRECONDITION` naming the
 received version and the supported ones. Any new rpc must carry the field and call the helper first.
+
+## Adding and removing cameras
+
+`CameraService.AddCamera` and `RemoveCamera` only work when the service runs with
+`Cameras:Source=Database`. With the default `Configuration` source the camera list comes from
+appsettings.json and both calls answer `FAILED_PRECONDITION`. Both check `schema_version` first.
+
+`AddCamera` (`id`, `display_name`, `stream_path`, `source_url`, `enabled`):
+
+- `INVALID_ARGUMENT`: `id` empty or not `[a-z0-9][a-z0-9_-]{0,63}`; `stream_path` empty or not
+  `[A-Za-z0-9_-]{1,64}`; `source_url` not an absolute `rtsp://` or `rtsps://` URL; or `source_url` carries
+  user info (`user:pass@host`). Credentials come from the environment or user secrets and are never stored.
+- `ALREADY_EXISTS`: the `id` or the `stream_path` is taken, including by a removed camera (see below).
+- Success returns the stored `Camera`. An empty `display_name` becomes the `id`. `source_url` is stored as the
+  camera's main stream.
+
+`RemoveCamera` (`id`):
+
+- `NOT_FOUND`: no such camera, or already removed.
+- A camera nothing references is deleted, with its stream rows.
+- A camera with recorded segments, gaps, events or clips is marked removed (`removed_at`) and not deleted, so the
+  footage and events stay readable until retention deletes them. A removed camera no longer appears in
+  `ListCameras`, and its `id` and `stream_path` stay reserved.
+
+Neither call starts or stops recording or the MediaMTX path; the running recorder picks the change up on restart.

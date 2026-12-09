@@ -14,7 +14,7 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208183100_GapReasonStartFailed";
+    public override string LastMigrationId => "20261209160130_CameraStreamPathAndRemoval";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -49,6 +49,10 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .HasColumnName("name");
 
+                b.Property<string>("RemovedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("removed_at");
+
                 b.Property<string>("SerialNumber")
                     .HasColumnType("TEXT")
                     .HasColumnName("serial_number");
@@ -58,6 +62,10 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .HasColumnName("site_id");
 
+                b.Property<string>("StreamPath")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("stream_path");
+
                 b.HasKey("CameraId");
 
                 b.HasIndex("EndpointUuid")
@@ -66,6 +74,10 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("SiteId")
                     .HasDatabaseName("ix_cameras_site_id");
+
+                b.HasIndex("StreamPath")
+                    .IsUnique()
+                    .HasDatabaseName("ux_cameras_stream_path");
 
                 b.ToTable("cameras");
             });

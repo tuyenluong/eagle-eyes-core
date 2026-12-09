@@ -29,8 +29,19 @@ namespace EagleEyes.Service
 
             builder.Services.AddGrpc();
             builder.Services.Configure<CameraOptions>(builder.Configuration.GetSection(CameraOptions.SectionName));
-            // The one registration to change when cameras move to the database.
-            builder.Services.AddSingleton<ICameraSource, ConfigurationCameraSource>();
+            // Cameras:Source selects the camera list. Configuration (default) keeps existing configs working
+            // unchanged; Database serves and edits the cameras table (needs the EventBus:DatabasePath database).
+            if (string.Equals(builder.Configuration[$"{CameraOptions.SectionName}:{nameof(CameraOptions.Source)}"],
+                    CameraOptions.DatabaseSource, StringComparison.OrdinalIgnoreCase))
+            {
+                builder.Services.AddSingleton<DatabaseCameraSource>();
+                builder.Services.AddSingleton<ICameraSource>(sp => sp.GetRequiredService<DatabaseCameraSource>());
+                builder.Services.AddSingleton<ICameraStore>(sp => sp.GetRequiredService<DatabaseCameraSource>());
+            }
+            else
+            {
+                builder.Services.AddSingleton<ICameraSource, ConfigurationCameraSource>();
+            }
 
             builder.Services.Configure<MediaServerOptions>(builder.Configuration.GetSection(MediaServerOptions.SectionName));
             builder.Services.AddHttpClient<MediaMtxClient>((sp, client) =>
