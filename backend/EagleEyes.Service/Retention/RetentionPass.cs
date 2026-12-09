@@ -86,7 +86,8 @@ public sealed class RetentionPass(
     IOptions<RecordingOptionsRoot> root,
     IOptions<RetentionOptions> options,
     ILogger<RetentionPass> logger,
-    SegmentLeases? leases = null)
+    SegmentLeases? leases = null,
+    RetentionMetrics? metrics = null)
 {
     /// <summary>Runs one pass.</summary>
     /// <param name="now">The current UTC time.</param>
@@ -119,6 +120,7 @@ public sealed class RetentionPass(
         var plan = RetentionPlanner.Plan(live, now, volume.Read(segmentRoot), opts, segmentRoot);
 
         int byAge = 0, byVolume = 0, failures = 0, skipped = 0;
+        var removed = new HashSet<long>();
         foreach (var deletion in plan.Deletions)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -148,9 +150,15 @@ public sealed class RetentionPass(
             }
 
             await store.DeleteAsync(segment.Id, cancellationToken).ConfigureAwait(false);
+            removed.Add(segment.Id);
             Log(segment, deletion.Reason.ToString());
             if (deletion.Reason == RetentionReason.Age) byAge++; else byVolume++;
         }
+
+        // What a ring camera still holds: its rows that survived this pass (skipped and failed deletions stay on disk).
+        metrics?.Publish(live.Where(r => r.RingMinutes is not null && !removed.Contains(r.Id))
+            .GroupBy(r => r.CameraId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Sum(r => r.SizeBytes), StringComparer.Ordinal));
 
         return new RetentionPassResult(byAge, byVolume, healed, failures, plan.VolumeTargetReached, skipped);
     }

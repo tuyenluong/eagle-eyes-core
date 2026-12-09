@@ -98,6 +98,7 @@ public static class RetentionRegistration
         services.TryAddSingleton<IVolumeInfo, DriveVolumeInfo>();
         services.TryAddSingleton<IRetentionSegmentStore, DbRetentionSegmentStore>();
         services.TryAddSingleton<Clips.SegmentLeases>();
+        services.TryAddSingleton<RetentionMetrics>();
         services.TryAddSingleton<RetentionPass>();
 
         // Read from configuration, not IOptions: reading the options validates them, and they only matter when enabled.
