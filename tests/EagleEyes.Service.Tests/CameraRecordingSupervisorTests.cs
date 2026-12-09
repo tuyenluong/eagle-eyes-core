@@ -247,14 +247,15 @@ public sealed class CameraRecordingSupervisorTests
         public SegmentRig(
             CameraRecordingSupervisorTests t,
             Func<string, DateTimeOffset?>? lastWriteTimeOf = null,
-            Func<string, long?>? sizeOf = null)
+            Func<string, long?>? sizeOf = null,
+            Func<TimeSpan, CancellationToken, Task>? delay = null)
         {
             Directory.CreateDirectory(_folder);
             Writer = new FakeSegmentWriter();
             Supervisor = new CameraRecordingSupervisor(
                 Cam, t._launcher, "ffmpeg", ["-nostdin"], RestartBackoff.CreateDefault(), t._gaps,
                 NullLogger<CameraRecordingSupervisor>.Instance, t._clock,
-                (_, _) => Task.CompletedTask, null, null, Writer, _folder, TimeSpan.FromSeconds(5),
+                delay ?? ((_, _) => Task.CompletedTask), null, null, Writer, _folder, TimeSpan.FromSeconds(5),
                 async (_, ct) => await _ticks.WaitAsync(ct), SegmentContainer.MpegTs,
                 lastWriteTimeOf ?? (_ => null), sizeOf);
         }
@@ -549,6 +550,102 @@ public sealed class CameraRecordingSupervisorTests
         Assert.Equal(new ClosedSegment(last, T0.AddSeconds(-60), T0.AddSeconds(-57)), rig.Writer.Written[0]);
         Assert.Equal(new ClosedSegment(rig.Writer.Written[1].Path, T0, T0.AddSeconds(2)), rig.Writer.Written[1]);
         Assert.Equal(0, rig.Writer.CallsFor(empty));
+    }
+
+    // The backoff advances the clock, so the next child starts after the exit and the gap is reported.
+    private SegmentRig ExitRig(Func<string, long?>? sizeOf = null) =>
+        new(this, sizeOf: sizeOf, delay: (d, _) =>
+        {
+            _clock.Advance(d);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public async Task An_empty_newest_file_at_a_child_exit_is_not_indexed_and_the_gap_starts_at_its_start()
+    {
+        await using var rig = ExitRig();
+        rig.Supervisor.Start();
+        var first = await _launcher.NextAsync();
+        var older = rig.Touch(T0);
+        var empty = rig.TouchEmpty(T0.AddSeconds(2));
+        _clock.Advance(TimeSpan.FromSeconds(3));
+        first.Exit(137, null);
+        var second = await _launcher.NextAsync();
+
+        var seg = Assert.Single(rig.Writer.Written);
+        Assert.Equal(new ClosedSegment(older, T0, T0.AddSeconds(2)), seg);
+        Assert.Equal(0, rig.Writer.CallsFor(empty));
+        await UntilAsync(() => _gaps.Recorded.Count == 1);
+        var gap = _gaps.Recorded[0];
+        Assert.Equal(GapReason.ProcessExited, gap.Reason);
+        Assert.Equal(T0.AddSeconds(2), gap.Start);
+        Assert.Equal(second.StartedUtc, gap.End);
+
+        rig.Touch(T0.AddSeconds(10));
+        rig.Touch(T0.AddSeconds(12));
+        rig.Tick();
+        await UntilAsync(() => rig.Writer.Written.Count == 2);
+        rig.Tick();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Equal(T0.AddSeconds(10), rig.Writer.Written[1].StartedAt);
+        Assert.Equal(0, rig.Writer.CallsFor(empty));
+    }
+
+    [Fact]
+    public async Task A_non_empty_newest_file_at_a_child_exit_is_closed_at_the_exit_and_the_gap_starts_there()
+    {
+        await using var rig = ExitRig();
+        rig.Supervisor.Start();
+        var first = await _launcher.NextAsync();
+        var older = rig.Touch(T0);
+        var newest = rig.Touch(T0.AddSeconds(2));
+        _clock.Advance(TimeSpan.FromSeconds(3));
+        first.Exit(137, null);
+        var second = await _launcher.NextAsync();
+
+        Assert.Equal(2, rig.Writer.Written.Count);
+        Assert.Contains(new ClosedSegment(older, T0, T0.AddSeconds(2)), rig.Writer.Written);
+        Assert.Contains(new ClosedSegment(newest, T0.AddSeconds(2), T0.AddSeconds(3)), rig.Writer.Written);
+        await UntilAsync(() => _gaps.Recorded.Count == 1);
+        var gap = _gaps.Recorded[0];
+        Assert.Equal(T0.AddSeconds(3), gap.Start);
+        Assert.Equal(second.StartedUtc, gap.End);
+    }
+
+    [Fact]
+    public async Task An_empty_newest_file_at_a_stop_is_not_indexed()
+    {
+        await using var rig = ExitRig();
+        rig.Supervisor.Start();
+        await _launcher.NextAsync();
+        var older = rig.Touch(T0);
+        var empty = rig.TouchEmpty(T0.AddSeconds(2));
+        _clock.Advance(TimeSpan.FromSeconds(3));
+        await rig.Supervisor.StopAsync();
+
+        Assert.Equal(new ClosedSegment(older, T0, T0.AddSeconds(2)), Assert.Single(rig.Writer.Written));
+        Assert.Equal(0, rig.Writer.CallsFor(empty));
+        Assert.Empty(_gaps.Recorded);
+    }
+
+    [Fact]
+    public async Task A_newest_file_whose_size_cannot_be_read_is_closed_at_the_exit()
+    {
+        await using var rig = ExitRig(_ => null);
+        rig.Supervisor.Start();
+        var first = await _launcher.NextAsync();
+        var older = rig.Touch(T0);
+        var newest = rig.TouchEmpty(T0.AddSeconds(2));
+        _clock.Advance(TimeSpan.FromSeconds(3));
+        first.Exit(137, null);
+        var second = await _launcher.NextAsync();
+
+        Assert.Equal(2, rig.Writer.Written.Count);
+        Assert.Contains(new ClosedSegment(older, T0, T0.AddSeconds(2)), rig.Writer.Written);
+        Assert.Contains(new ClosedSegment(newest, T0.AddSeconds(2), T0.AddSeconds(3)), rig.Writer.Written);
+        await UntilAsync(() => _gaps.Recorded.Count == 1);
+        Assert.Equal(T0.AddSeconds(3), _gaps.Recorded[0].Start);
+        Assert.Equal(second.StartedUtc, _gaps.Recorded[0].End);
     }
 
     private sealed class ManualClock(DateTimeOffset start) : TimeProvider

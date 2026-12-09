@@ -207,7 +207,16 @@ public sealed class RecordingStartupSweepLiveTests
             var onDisk = Directory.GetFiles(folder, "*.ts").Order(StringComparer.Ordinal).ToList();
             var fresh = onDisk.Except(leftovers).ToList();
             Assert.NotEmpty(fresh);
-            Assert.Equal(onDisk.Count - emptyLeftovers.Count, all.Count);
+
+            // The stop can leave run 2's newest file empty; it holds no video, so it has no row.
+            var emptyLast = new FileInfo(fresh[^1]).Length == 0 ? fresh[^1] : null;
+            if (emptyLast is not null)
+            {
+                Assert.DoesNotContain(all, r => r.Path == emptyLast);
+                fresh.RemoveAt(fresh.Count - 1);
+            }
+
+            Assert.Equal(onDisk.Count - emptyLeftovers.Count - (emptyLast is null ? 0 : 1), all.Count);
             foreach (var file in fresh)
             {
                 var row = Assert.Single(all, r => r.Path == file);

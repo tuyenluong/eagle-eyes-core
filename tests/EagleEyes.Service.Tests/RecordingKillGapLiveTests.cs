@@ -15,6 +15,7 @@ namespace EagleEyes.Service.Tests;
 public sealed class RecordingKillGapLiveTests
 {
     private const string CameraName = "cam-1";
+    private static readonly TimeSpan StoredSlack = TimeSpan.FromMilliseconds(1);
 
     [Fact]
     public async Task Killing_a_real_ffmpeg_child_restarts_it_and_writes_one_process_exited_gap()
@@ -41,11 +42,23 @@ public sealed class RecordingKillGapLiveTests
             {
                 SegmentLength = TimeSpan.FromSeconds(2),
             };
-            Directory.CreateDirectory(FfmpegRecordingArguments.CameraDirectory(options));
+            var folder = FfmpegRecordingArguments.CameraDirectory(options);
+            Directory.CreateDirectory(folder);
 
-            // -re makes the endless test source run in real time, as a camera does.
+            // -re makes the endless test source run in real time, as a camera does. The recorder copies
+            // the stream, so the source is encoded here with a keyframe every 2 s (the segment muxer cuts
+            // only at keyframes); the segment muxer options are the built ones.
+            var output = FfmpegRecordingArguments.OutputArguments(options).ToList();
+            var copy = output.IndexOf("-c");
+            output.RemoveRange(copy, 2);
+            output.InsertRange(copy,
+            [
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                "-force_key_frames", "expr:gte(t,n_forced*2)",
+            ]);
             var arguments = FfmpegRecordingArguments.Build(
                 options, ["-re", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=15"]);
+            arguments = [.. arguments.Take(arguments.Count - FfmpegRecordingArguments.OutputArguments(options).Count), .. output];
             var launcher = new PidRecordingLauncher(new OsRecordingProcessLauncher(TimeProvider.System));
             var supervisor = new CameraRecordingSupervisor(
                 options.Camera,
@@ -56,15 +69,20 @@ public sealed class RecordingKillGapLiveTests
                 new DbRecordingGapSink(dbOptions, NullLogger<DbRecordingGapSink>.Instance),
                 NullLogger<CameraRecordingSupervisor>.Instance,
                 TimeProvider.System,
-                environment: FfmpegRecordingArguments.ChildEnvironment);
+                environment: FfmpegRecordingArguments.ChildEnvironment,
+                segments: new DbSegmentIndexWriter(dbOptions, NullLogger<DbSegmentIndexWriter>.Instance),
+                segmentFolder: folder,
+                pollInterval: TimeSpan.FromMilliseconds(500));
 
             int secondPid;
+            Data.RecordingGap killGap;
             try
             {
                 supervisor.Start();
                 var firstPid = await WaitForAsync(() => launcher.Pids.Count >= 1 ? launcher.Pids[0] : (int?)null, ct);
-                // Let ffmpeg get past start-up so this is a crash of a recording process.
-                await Task.Delay(TimeSpan.FromSeconds(2), ct);
+                // Let ffmpeg close its first segment so this is a crash of a recording process with video
+                // on disk; the file it is writing when killed is often still empty.
+                await WaitForAsync(() => Directory.GetFiles(folder, "*.ts").Length >= 2 ? true : (bool?)null, ct);
 
                 Process.GetProcessById(firstPid).Kill();
 
@@ -84,6 +102,7 @@ public sealed class RecordingKillGapLiveTests
                 Assert.True(gap.EndedAt > gap.StartedAt);
                 var span = gap.EndedAt - gap.StartedAt;
                 Assert.InRange(span, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(10));
+                killGap = gap;
             }
             finally
             {
@@ -91,6 +110,18 @@ public sealed class RecordingKillGapLiveTests
             }
 
             Assert.True(IsGone(secondPid), "the restarted ffmpeg must not outlive the supervisor");
+
+            // A file the kill left empty holds no video, so it has no row, and the outage starts where
+            // the last indexed video of the killed child ends.
+            await using (var db = new EagleEyesDbContext(dbOptions))
+            {
+                var rows = await db.RecordingSegments.AsNoTracking().Where(r => r.CameraId == CameraName).ToListAsync(ct);
+                Assert.All(rows, r => Assert.True(new FileInfo(r.Path).Length > 0, $"row for empty file {r.Path}"));
+                var before = rows.Where(r => r.StartedAt < killGap.StartedAt).ToList();
+                Assert.NotEmpty(before);
+                var lastEnd = before.Max(r => r.EndedAt!.Value);
+                Assert.InRange(killGap.StartedAt, lastEnd - StoredSlack, lastEnd + StoredSlack);
+            }
         }
         finally
         {

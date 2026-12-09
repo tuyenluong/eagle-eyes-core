@@ -116,8 +116,12 @@ public sealed class RecordingSegmentIndexLiveTests
             var onDisk = Directory.GetFiles(folder, "*.ts").Order(StringComparer.Ordinal).ToList();
 
             Assert.True(onDisk.Count >= 3, $"expected at least 3 files, found {onDisk.Count}");
-            Assert.Equal(onDisk.Count, all.Count);
-            foreach (var file in onDisk)
+
+            // The stop can leave the newest file empty; it holds no video, so it has no row.
+            var indexed = new FileInfo(onDisk[^1]).Length == 0 ? onDisk[..^1] : onDisk;
+            Assert.DoesNotContain(all, r => !indexed.Contains(r.Path));
+            Assert.Equal(indexed.Count, all.Count);
+            foreach (var file in indexed)
             {
                 var row = Assert.Single(all, r => r.Path == file);
                 Assert.Equal(CameraName, row.CameraId);

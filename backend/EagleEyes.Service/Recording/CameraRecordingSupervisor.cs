@@ -83,7 +83,8 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     /// </param>
     /// <param name="sizeOf">
     /// Reads a file's size in bytes, or null when unknown; a leftover known to be empty is skipped by the
-    /// startup sweep. Defaults to the file system's length.
+    /// startup sweep, and so is the newest file when a child exits or is stopped. Defaults to the file
+    /// system's length.
     /// </param>
     public CameraRecordingSupervisor(
         CameraId camera,
@@ -262,9 +263,9 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                         await poller.ConfigureAwait(false);
                     }
                     var exitedAt = _time.GetUtcNow();
-                    await ScanAsync(exitedAt, CancellationToken.None).ConfigureAwait(false);
+                    var dataEnd = await ScanAsync(exitedAt, CancellationToken.None).ConfigureAwait(false);
                     SetStarted(null);
-                    outageStart = exitedAt;
+                    outageStart = dataEnd ?? exitedAt;
                     outageReason = GapReason.ProcessExited;
                     outageDetail = Describe(exit);
                     delay = _backoff.NextDelay(exitedAt - child.StartedUtc);
@@ -423,25 +424,43 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     }
 
     // Reports each newly closed segment once. A writer failure is logged; it is retried on the next scan.
-    private async Task ScanAsync(DateTimeOffset? exitedAt, CancellationToken token)
+    // At a final scan (exitedAt set) the newest file is closed at exitedAt, unless it is known to be
+    // empty: the child opened it but wrote nothing, so it is never written and the older file still ends
+    // at its start. A size that cannot be read keeps the row. Returns where recorded data ended: the
+    // skipped file's start, otherwise exitedAt.
+    private async Task<DateTimeOffset?> ScanAsync(DateTimeOffset? exitedAt, CancellationToken token)
     {
-        if (_segments is null || _segmentFolder is null) return;
+        if (_segments is null || _segmentFolder is null) return exitedAt;
         IReadOnlyList<ClosedSegment> closed;
+        DateTimeOffset? newestStamp = null;
         try
         {
-            if (!Directory.Exists(_segmentFolder)) return;
-            closed = SegmentCloseDetector.Detect(
-                Directory.EnumerateFiles(_segmentFolder), _container, exitedAt, CreationTimeOf);
+            if (!Directory.Exists(_segmentFolder)) return exitedAt;
+            var files = Directory.EnumerateFiles(_segmentFolder).ToList();
+            closed = SegmentCloseDetector.Detect(files, _container, exitedAt, CreationTimeOf);
+            if (exitedAt is not null) newestStamp = NewestStampOf(files);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogError(ex, "Could not list the segment folder for camera {Camera}", Camera);
-            return;
+            return exitedAt;
         }
 
+        var dataEnd = exitedAt;
         foreach (var segment in closed)
         {
             if (_reported.Contains(segment.Path)) continue;
+            if (newestStamp is { } newest
+                && SegmentCloseDetector.TryParseStart(segment.Path, _container, out var stamp)
+                && stamp == newest
+                && _sizeOf(segment.Path) == 0)
+            {
+                _logger.LogWarning("Skipping empty last segment {Path} for camera {Camera}", segment.Path, Camera);
+                _reported.Add(segment.Path);
+                dataEnd = segment.StartedAt;
+                continue;
+            }
+
             try
             {
                 await _segments.RecordClosedAsync(Camera, segment, token).ConfigureAwait(false);
@@ -452,6 +471,21 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                 _logger.LogError(ex, "Could not index segment {Path} for camera {Camera}", segment.Path, Camera);
             }
         }
+
+        return dataEnd;
+    }
+
+    // The newest segment stamp among the files, or null when none is a segment. A closed segment with
+    // this stamp can only be the one Detect closed at the exit instant.
+    private DateTimeOffset? NewestStampOf(IEnumerable<string> files)
+    {
+        DateTimeOffset? newest = null;
+        foreach (var file in files)
+        {
+            if (SegmentCloseDetector.TryParseStart(file, _container, out var stamp) && (newest is null || stamp > newest)) newest = stamp;
+        }
+
+        return newest;
     }
 
     private static string Describe(RecordingProcessExit exit) =>
