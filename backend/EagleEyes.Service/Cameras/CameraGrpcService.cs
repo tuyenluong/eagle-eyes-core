@@ -1,4 +1,5 @@
 using EagleEyes.Contracts.V1;
+using EagleEyes.Core;
 using System.Text.RegularExpressions;
 using Grpc.Core;
 
@@ -20,6 +21,8 @@ public sealed class CameraGrpcService(ICameraSource source, IServiceProvider ser
             DisplayName = c.DisplayName,
             StreamPath = c.StreamPath,
             Enabled = c.Enabled,
+            RecordingMode = ToWire(c.Mode),
+            RecordingModeOverride = c.ModeOverride is { } o ? ToWire(o) : RecordingModeValue.Unspecified,
         }));
         logger.LogInformation("ListCameras returned {Count} cameras", response.Cameras.Count);
         return response;
@@ -90,6 +93,62 @@ public sealed class CameraGrpcService(ICameraSource source, IServiceProvider ser
         logger.LogInformation("RemoveCamera removed {CameraId}", request.Id);
         return new RemoveCameraResponse();
     }
+
+    /// <inheritdoc />
+    public override async Task<SetCameraRecordingModeResponse> SetCameraRecordingMode(SetCameraRecordingModeRequest request, ServerCallContext context)
+    {
+        SchemaVersionGate.Require(request.SchemaVersion);
+        var store = RequireStore();
+        if (string.IsNullOrWhiteSpace(request.CameraId))
+        {
+            throw Invalid("camera_id must not be empty.");
+        }
+
+        var result = await store.SetModeOverrideAsync(request.CameraId, FromWire(request.Mode, allowUnset: true), context.CancellationToken);
+        if (result == CameraWriteResult.NotFound)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, $"No camera with id '{request.CameraId}'."));
+        }
+
+        logger.LogInformation("SetCameraRecordingMode set {CameraId} to {Mode}", request.CameraId, request.Mode);
+        return new SetCameraRecordingModeResponse();
+    }
+
+    /// <inheritdoc />
+    public override async Task<SetSiteRecordingModeResponse> SetSiteRecordingMode(SetSiteRecordingModeRequest request, ServerCallContext context)
+    {
+        SchemaVersionGate.Require(request.SchemaVersion);
+        var store = RequireStore();
+        if (string.IsNullOrWhiteSpace(request.SiteId))
+        {
+            throw Invalid("site_id must not be empty.");
+        }
+
+        var result = await store.SetSiteModeAsync(request.SiteId, FromWire(request.Mode, allowUnset: false)!.Value, context.CancellationToken);
+        if (result == CameraWriteResult.NotFound)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, $"No site with id '{request.SiteId}'."));
+        }
+
+        logger.LogInformation("SetSiteRecordingMode set {SiteId} to {Mode}", request.SiteId, request.Mode);
+        return new SetSiteRecordingModeResponse();
+    }
+
+    private static RecordingModeValue ToWire(RecordingMode mode) => mode switch
+    {
+        RecordingMode.NVR => RecordingModeValue.Nvr,
+        RecordingMode.Hybrid => RecordingModeValue.Hybrid,
+        _ => RecordingModeValue.Vms,
+    };
+
+    private static RecordingMode? FromWire(RecordingModeValue mode, bool allowUnset) => mode switch
+    {
+        RecordingModeValue.Vms => RecordingMode.VMS,
+        RecordingModeValue.Nvr => RecordingMode.NVR,
+        RecordingModeValue.Hybrid => RecordingMode.Hybrid,
+        RecordingModeValue.Unspecified when allowUnset => null,
+        _ => throw Invalid(allowUnset ? "mode is not a known recording mode." : "mode must be VMS, NVR or HYBRID."),
+    };
 
     private ICameraStore RequireStore() =>
         services.GetService<ICameraStore>()

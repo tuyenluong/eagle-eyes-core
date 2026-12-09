@@ -1,3 +1,5 @@
+using EagleEyes.Core;
+
 namespace EagleEyes.Service.Cameras;
 
 /// <summary>A camera as the service sees it, independent of storage and of the gRPC contract.</summary>
@@ -6,8 +8,11 @@ namespace EagleEyes.Service.Cameras;
 /// <param name="StreamPath">Media server (MediaMTX) path, for example "cam01".</param>
 /// <param name="Enabled">Whether the camera is active.</param>
 /// <param name="SourceUrl">RTSP URL on the camera, WITHOUT credentials; null when not wired to the media server.</param>
+/// <param name="Mode">Effective recording mode: the camera override, else the site default, else VMS.</param>
+/// <param name="ModeOverride">The per-camera override; null when the camera follows its site.</param>
 /// <param name="SourceOnDemand">Pull only while read. False for main streams, which are recorded 24/7.</param>
-public sealed record CameraInfo(string Id, string DisplayName, string StreamPath, bool Enabled, Uri? SourceUrl = null, bool SourceOnDemand = false);
+public sealed record CameraInfo(string Id, string DisplayName, string StreamPath, bool Enabled, Uri? SourceUrl = null, bool SourceOnDemand = false,
+    RecordingMode Mode = RecordingMode.VMS, RecordingMode? ModeOverride = null);
 
 /// <summary>
 /// Source of the camera list. The POC reads configuration; a later card replaces the
@@ -41,6 +46,12 @@ public interface ICameraStore
     /// and clips stay until retention removes them.
     /// </summary>
     Task<CameraWriteResult> RemoveAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>Sets (or with null clears) a camera's recording mode override.</summary>
+    Task<CameraWriteResult> SetModeOverrideAsync(string id, RecordingMode? modeOverride, CancellationToken cancellationToken);
+
+    /// <summary>Sets a site's default recording mode; <see cref="CameraWriteResult.NotFound"/> when the site does not exist.</summary>
+    Task<CameraWriteResult> SetSiteModeAsync(string siteId, RecordingMode mode, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -53,6 +64,6 @@ public interface ICameraStore
 /// </remarks>
 public interface ICameraChangeNotifier
 {
-    /// <summary>Raised after a committed add or remove.</summary>
+    /// <summary>Raised after a committed add, remove or recording mode change.</summary>
     event EventHandler? Changed;
 }

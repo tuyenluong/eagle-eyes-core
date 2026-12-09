@@ -73,7 +73,7 @@ public sealed class CameraManagementTests : IAsyncLifetime
         Assert.Equal("gate1", added.Camera.Id);
 
         var list = await _client.ListCamerasAsync(new ListCamerasRequest { SchemaVersion = V }, cancellationToken: Ct);
-        Assert.Equal([new Contracts.V1.Camera { Id = "gate1", DisplayName = "Gate 1", StreamPath = "gate1", Enabled = true }], list.Cameras);
+        Assert.Equal([new Contracts.V1.Camera { Id = "gate1", DisplayName = "Gate 1", StreamPath = "gate1", Enabled = true, RecordingMode = RecordingModeValue.Vms }], list.Cameras);
     }
 
     [Theory]

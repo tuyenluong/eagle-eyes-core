@@ -1,3 +1,4 @@
+using EagleEyes.Core;
 using EagleEyes.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,13 +24,16 @@ public sealed class DatabaseCameraSource(DbContextOptions<EagleEyesDbContext> op
         var rows = await db.Cameras.AsNoTracking()
             .Where(c => c.RemovedAt == null)
             .Include(c => c.Streams)
+            .Include(c => c.Site)
             .OrderBy(c => c.CameraId)
             .ToListAsync(cancellationToken);
         return rows.Select(c =>
         {
             var main = c.Streams.FirstOrDefault(s => s.Kind == StreamKind.Main);
             return new CameraInfo(c.CameraId, c.Name, c.StreamPath ?? c.CameraId, c.Enabled,
-                main is not null && Uri.TryCreate(main.RtspUrl, UriKind.Absolute, out var u) ? u : null);
+                main is not null && Uri.TryCreate(main.RtspUrl, UriKind.Absolute, out var u) ? u : null,
+                Mode: RecordingModes.Effective(c.RecordingModeOverride, c.Site?.RecordingMode),
+                ModeOverride: c.RecordingModeOverride);
         }).ToList();
     }
 
@@ -100,6 +104,38 @@ public sealed class DatabaseCameraSource(DbContextOptions<EagleEyesDbContext> op
             db.Cameras.Remove(row);
         }
 
+        await db.SaveChangesAsync(cancellationToken);
+        RaiseChanged();
+        return CameraWriteResult.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<CameraWriteResult> SetModeOverrideAsync(string id, RecordingMode? modeOverride, CancellationToken cancellationToken)
+    {
+        await using var db = new EagleEyesDbContext(options);
+        var row = await db.Cameras.FirstOrDefaultAsync(c => c.CameraId == id && c.RemovedAt == null, cancellationToken);
+        if (row is null)
+        {
+            return CameraWriteResult.NotFound;
+        }
+
+        row.RecordingModeOverride = modeOverride;
+        await db.SaveChangesAsync(cancellationToken);
+        RaiseChanged();
+        return CameraWriteResult.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<CameraWriteResult> SetSiteModeAsync(string siteId, RecordingMode mode, CancellationToken cancellationToken)
+    {
+        await using var db = new EagleEyesDbContext(options);
+        var row = await db.Sites.FirstOrDefaultAsync(s => s.SiteId == siteId, cancellationToken);
+        if (row is null)
+        {
+            return CameraWriteResult.NotFound;
+        }
+
+        row.RecordingMode = mode;
         await db.SaveChangesAsync(cancellationToken);
         RaiseChanged();
         return CameraWriteResult.Ok;

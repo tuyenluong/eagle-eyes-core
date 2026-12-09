@@ -152,7 +152,7 @@ public sealed class RecordingHostedService : IHostedService, IDisposable
 
         foreach (var camera in cameras)
         {
-            if (!camera.Enabled || string.IsNullOrWhiteSpace(camera.Id)) continue;
+            if (!IsRecorded(camera)) continue;
             cancellationToken.ThrowIfCancellationRequested();
 
             var id = new CameraId(camera.Id);
@@ -170,6 +170,10 @@ public sealed class RecordingHostedService : IHostedService, IDisposable
             }
         }
     }
+
+    // VMS and Hybrid are recorded here (Hybrid 24/7 for now); an NVR camera is recorded by the NVR only.
+    private static bool IsRecorded(CameraInfo camera) =>
+        camera.Enabled && !string.IsNullOrWhiteSpace(camera.Id) && camera.Mode != RecordingMode.NVR;
 
     private void OnCamerasChanged(object? sender, EventArgs e) => _changed.Writer.TryWrite(true);
 
@@ -206,7 +210,7 @@ public sealed class RecordingHostedService : IHostedService, IDisposable
             return;
         }
 
-        var wanted = cameras.Where(c => c.Enabled && !string.IsNullOrWhiteSpace(c.Id)).Select(c => new CameraId(c.Id)).ToHashSet();
+        var wanted = cameras.Where(IsRecorded).Select(c => new CameraId(c.Id)).ToHashSet();
         CameraId[] running;
         lock (_gate)
         {
@@ -224,7 +228,7 @@ public sealed class RecordingHostedService : IHostedService, IDisposable
                 {
                     _started.Remove(camera);
                 }
-                _logger.LogInformation("Stopped recording camera {Camera}: no longer in the camera list", camera);
+                _logger.LogInformation("Stopped recording camera {Camera}: no longer in the camera list or not recorded by the VMS", camera);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {

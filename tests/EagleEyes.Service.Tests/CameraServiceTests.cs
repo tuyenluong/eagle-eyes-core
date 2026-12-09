@@ -62,8 +62,8 @@ public sealed class CameraServiceTests : IAsyncLifetime
         var response = await client.ListCamerasAsync(new ListCamerasRequest { SchemaVersion = EventSchema.CurrentVersion }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, response.Cameras.Count);
-        Assert.Equal(new Camera { Id = "a", DisplayName = "Alpha", StreamPath = "pa", Enabled = true }, response.Cameras[0]);
-        Assert.Equal(new Camera { Id = "b", DisplayName = "Beta", StreamPath = "pb", Enabled = false }, response.Cameras[1]);
+        Assert.Equal(new Camera { Id = "a", DisplayName = "Alpha", StreamPath = "pa", Enabled = true, RecordingMode = RecordingModeValue.Vms }, response.Cameras[0]);
+        Assert.Equal(new Camera { Id = "b", DisplayName = "Beta", StreamPath = "pb", Enabled = false, RecordingMode = RecordingModeValue.Vms }, response.Cameras[1]);
     }
 
     [Fact]
@@ -77,9 +77,9 @@ public sealed class CameraServiceTests : IAsyncLifetime
 
         Assert.Equal(
             [
-                new Camera { Id = "cam01", DisplayName = "Front Door", StreamPath = "cam01", Enabled = true },
-                new Camera { Id = "cam02", DisplayName = "Parking Lot", StreamPath = "cam02", Enabled = true },
-                new Camera { Id = "cam03", DisplayName = "Warehouse", StreamPath = "cam03", Enabled = false },
+                new Camera { Id = "cam01", DisplayName = "Front Door", StreamPath = "cam01", Enabled = true, RecordingMode = RecordingModeValue.Vms },
+                new Camera { Id = "cam02", DisplayName = "Parking Lot", StreamPath = "cam02", Enabled = true, RecordingMode = RecordingModeValue.Vms },
+                new Camera { Id = "cam03", DisplayName = "Warehouse", StreamPath = "cam03", Enabled = false, RecordingMode = RecordingModeValue.Vms },
             ],
             response.Cameras);
     }

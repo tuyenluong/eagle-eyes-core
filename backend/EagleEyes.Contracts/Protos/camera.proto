@@ -16,6 +16,10 @@ service CameraService {
   rpc ListCameras(ListCamerasRequest) returns (ListCamerasResponse);
   rpc AddCamera(AddCameraRequest) returns (AddCameraResponse);
   rpc RemoveCamera(RemoveCameraRequest) returns (RemoveCameraResponse);
+  // Sets or clears a camera's recording mode override. Needs Cameras:Source=Database.
+  rpc SetCameraRecordingMode(SetCameraRecordingModeRequest) returns (SetCameraRecordingModeResponse);
+  // Sets a site's default recording mode. Needs Cameras:Source=Database.
+  rpc SetSiteRecordingMode(SetSiteRecordingModeRequest) returns (SetSiteRecordingModeResponse);
 }
 
 message ListCamerasRequest {
@@ -36,7 +40,39 @@ message Camera {
   string stream_path = 3;
   // False when the camera is configured but taken out of service.
   bool enabled = 4;
+  // The mode the camera runs with: the override, else the site default, else VMS. Never UNSPECIFIED.
+  RecordingModeValue recording_mode = 5;
+  // The per-camera override; UNSPECIFIED when the camera follows its site.
+  RecordingModeValue recording_mode_override = 6;
 }
+
+// Where a camera's footage is recorded. UNSPECIFIED means "no value" (clears an override).
+enum RecordingModeValue {
+  RECORDING_MODE_VALUE_UNSPECIFIED = 0;
+  RECORDING_MODE_VALUE_VMS = 1;
+  RECORDING_MODE_VALUE_NVR = 2;
+  RECORDING_MODE_VALUE_HYBRID = 3;
+}
+
+message SetCameraRecordingModeRequest {
+  // Contract version the caller speaks; 0 (unset) is refused. See README.md.
+  uint32 schema_version = 1;
+  string camera_id = 2;
+  // UNSPECIFIED clears the override so the camera follows its site.
+  RecordingModeValue mode = 3;
+}
+
+message SetCameraRecordingModeResponse {}
+
+message SetSiteRecordingModeRequest {
+  // Contract version the caller speaks; 0 (unset) is refused. See README.md.
+  uint32 schema_version = 1;
+  string site_id = 2;
+  // Required: VMS, NVR or HYBRID.
+  RecordingModeValue mode = 3;
+}
+
+message SetSiteRecordingModeResponse {}
 
 message AddCameraRequest {
   // Contract version the caller speaks; 0 (unset) is refused. See README.md.
