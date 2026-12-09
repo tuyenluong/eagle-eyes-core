@@ -11,7 +11,8 @@ namespace EagleEyes.Service.Tests;
 
 /// <summary>
 /// After the service dies while a real FFmpeg is writing, the next run indexes every segment file the
-/// dead run left behind and records the outage as one <see cref="GapReason.ServiceDown"/> gap.
+/// dead run left behind and records the outage as one <see cref="GapReason.ServiceDown"/> gap. A leftover
+/// the killed FFmpeg had opened but not written (0 bytes) gets no row.
 /// </summary>
 public sealed class RecordingStartupSweepLiveTests
 {
@@ -105,6 +106,8 @@ public sealed class RecordingStartupSweepLiveTests
                 pollInterval: TimeSpan.FromMilliseconds(500));
 
             List<string> leftovers;
+            List<string> emptyLeftovers;
+            List<string> filledLeftovers;
             DateTimeOffset newestWritten;
             int rowsBeforeRun2;
             (int Pid, DateTimeOffset Started) child2;
@@ -134,7 +137,10 @@ public sealed class RecordingStartupSweepLiveTests
                 }
 
                 leftovers = Directory.GetFiles(folder, "*.ts").Order(StringComparer.Ordinal).ToList();
-                newestWritten = new DateTimeOffset(File.GetLastWriteTimeUtc(leftovers[^1]), TimeSpan.Zero);
+                emptyLeftovers = leftovers.Where(f => new FileInfo(f).Length == 0).ToList();
+                filledLeftovers = leftovers.Except(emptyLeftovers).ToList();
+                Assert.True(filledLeftovers.Count >= 2, $"{filledLeftovers.Count} of {leftovers.Count} leftovers hold data");
+                newestWritten = new DateTimeOffset(File.GetLastWriteTimeUtc(filledLeftovers[^1]), TimeSpan.Zero);
                 var before = await SegmentRowsAsync(dbOptions, ct);
                 rowsBeforeRun2 = before.Count;
                 var unindexed = leftovers.Where(f => before.All(r => r.Path != f)).ToList();
@@ -143,7 +149,7 @@ public sealed class RecordingStartupSweepLiveTests
                 Assert.Empty(await GapRowsAsync(dbOptions, ct));
                 var newestCreated = File.GetCreationTimeUtc(leftovers[^1]);
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"SWEEP run1 files={leftovers.Count} rows={before.Count} unindexed={unindexed.Count} " +
+                    $"SWEEP run1 files={leftovers.Count} empty={emptyLeftovers.Count} rows={before.Count} unindexed={unindexed.Count} " +
                     $"newestBytes={new FileInfo(leftovers[^1]).Length} " +
                     $"newestLastWrite-created={(newestWritten.UtcDateTime - newestCreated).TotalSeconds:F3}s"));
 
@@ -171,21 +177,26 @@ public sealed class RecordingStartupSweepLiveTests
             var all = (await SegmentRowsAsync(dbOptions, ct)).OrderBy(r => r.StartedAt).ToList();
             var gaps = await GapRowsAsync(dbOptions, ct);
 
-            // Every leftover has exactly one row; the closed ones chain, the newest ends when it was last written.
-            foreach (var file in leftovers) Assert.Single(all, r => r.Path == file);
-            var left = leftovers.Select(f => all.Single(r => r.Path == f)).ToList();
+            // An empty leftover has no row. Every other leftover has exactly one; they chain without
+            // overlap, and the newest of them ends when it was last written.
+            foreach (var file in emptyLeftovers) Assert.DoesNotContain(all, r => r.Path == file);
+            foreach (var file in filledLeftovers) Assert.Single(all, r => r.Path == file);
+            var left = filledLeftovers.Select(f => all.Single(r => r.Path == f)).ToList();
             for (var i = 0; i < left.Count; i++)
             {
                 Assert.True(left[i].EndedAt > left[i].StartedAt, $"leftover {i} does not end after it starts");
-                if (i == 0 || i == left.Count - 1) continue;
-                var seam = (left[i].StartedAt - left[i - 1].EndedAt!.Value).Duration();
+                if (i == 0) continue;
+                var previousEnd = left[i - 1].EndedAt!.Value;
+                Assert.True(left[i].StartedAt >= previousEnd - StoredSlack,
+                    $"leftover {i} starts {left[i].StartedAt:O}, before leftover {i - 1} ends {previousEnd:O}");
+                var seam = left[i].StartedAt - previousEnd;
                 Assert.True(seam <= TimeSpan.FromSeconds(0.5), $"seam of {seam} between leftovers {i - 1} and {i}");
             }
             var newestRow = left[^1];
             var newestSeam = newestRow.StartedAt - left[^2].EndedAt!.Value;
             Assert.InRange(newestRow.EndedAt!.Value, newestWritten - StoredSlack, newestWritten + StoredSlack);
 
-            // One outage, from the moment the dead run stopped writing to the moment run 2's child started.
+            // One outage, from the moment the dead run stopped writing data to the moment run 2's child started.
             var gap = Assert.Single(gaps);
             Assert.Equal(GapReason.ServiceDown, gap.Reason);
             Assert.InRange(gap.StartedAt, newestWritten - StoredSlack, newestWritten + StoredSlack);
@@ -196,7 +207,7 @@ public sealed class RecordingStartupSweepLiveTests
             var onDisk = Directory.GetFiles(folder, "*.ts").Order(StringComparer.Ordinal).ToList();
             var fresh = onDisk.Except(leftovers).ToList();
             Assert.NotEmpty(fresh);
-            Assert.Equal(onDisk.Count, all.Count);
+            Assert.Equal(onDisk.Count - emptyLeftovers.Count, all.Count);
             foreach (var file in fresh)
             {
                 var row = Assert.Single(all, r => r.Path == file);
@@ -204,7 +215,8 @@ public sealed class RecordingStartupSweepLiveTests
             }
 
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"SWEEP leftovers={leftovers.Count} indexedBeforeRun2={rowsBeforeRun2} rows={all.Count} fresh={fresh.Count} " +
+                $"SWEEP leftovers={leftovers.Count} empty={emptyLeftovers.Count} emptyIsNewest={(emptyLeftovers.Contains(leftovers[^1]) ? "yes" : "no")} " +
+                $"indexedBeforeRun2={rowsBeforeRun2} rows={all.Count} fresh={fresh.Count} " +
                 $"newestEnd-lastWrite={(newestRow.EndedAt!.Value - newestWritten).TotalMilliseconds:F3}ms " +
                 $"gap={gap.StartedAt:O}..{gap.EndedAt:O} span={(gap.EndedAt - gap.StartedAt).TotalSeconds:F3}s " +
                 $"gapEnd-child2Start={(gap.EndedAt - child2.Started).TotalMilliseconds:F3}ms " +

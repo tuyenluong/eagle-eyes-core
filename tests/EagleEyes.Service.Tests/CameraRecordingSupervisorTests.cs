@@ -244,7 +244,10 @@ public sealed class CameraRecordingSupervisorTests
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "ee-seg-" + Guid.NewGuid().ToString("N"));
         private readonly SemaphoreSlim _ticks = new(0);
 
-        public SegmentRig(CameraRecordingSupervisorTests t, Func<string, DateTimeOffset?>? lastWriteTimeOf = null)
+        public SegmentRig(
+            CameraRecordingSupervisorTests t,
+            Func<string, DateTimeOffset?>? lastWriteTimeOf = null,
+            Func<string, long?>? sizeOf = null)
         {
             Directory.CreateDirectory(_folder);
             Writer = new FakeSegmentWriter();
@@ -253,7 +256,7 @@ public sealed class CameraRecordingSupervisorTests
                 NullLogger<CameraRecordingSupervisor>.Instance, t._clock,
                 (_, _) => Task.CompletedTask, null, null, Writer, _folder, TimeSpan.FromSeconds(5),
                 async (_, ct) => await _ticks.WaitAsync(ct), SegmentContainer.MpegTs,
-                lastWriteTimeOf ?? (_ => null));
+                lastWriteTimeOf ?? (_ => null), sizeOf);
         }
 
         public FakeSegmentWriter Writer { get; }
@@ -263,6 +266,13 @@ public sealed class CameraRecordingSupervisorTests
         {
             var path = Path.Combine(_folder, start.ToString("yyyyMMdd'T'HHmmss'Z'") + ".ts");
             File.WriteAllText(path, "x");
+            return path;
+        }
+
+        public string TouchEmpty(DateTimeOffset start)
+        {
+            var path = Path.Combine(_folder, start.ToString("yyyyMMdd'T'HHmmss'Z'") + ".ts");
+            File.WriteAllBytes(path, []);
             return path;
         }
 
@@ -437,6 +447,108 @@ public sealed class CameraRecordingSupervisorTests
         Assert.Equal(GapReason.ServiceDown, gap.Reason);
         Assert.Equal(T0.AddSeconds(-50), gap.Start);
         Assert.Equal(child.StartedUtc, gap.End);
+    }
+
+    [Fact]
+    public async Task An_empty_newest_leftover_is_skipped_and_the_gap_starts_at_the_previous_files_last_write()
+    {
+        string? last = null;
+        string? empty = null;
+        await using var rig = new SegmentRig(this, p =>
+            p == last ? T0.AddSeconds(-56.5) : p == empty ? T0.AddSeconds(-56) : null);
+        var older = rig.Touch(T0.AddSeconds(-60));
+        last = rig.Touch(T0.AddSeconds(-58));
+        empty = rig.TouchEmpty(T0.AddSeconds(-56));
+        rig.Supervisor.Start();
+        var child = await _launcher.NextAsync();
+        await rig.Supervisor.StopAsync();
+
+        Assert.Equal(2, rig.Writer.Written.Count);
+        Assert.Contains(new ClosedSegment(older, T0.AddSeconds(-60), T0.AddSeconds(-58)), rig.Writer.Written);
+        Assert.Contains(new ClosedSegment(last, T0.AddSeconds(-58), T0.AddSeconds(-56.5)), rig.Writer.Written);
+        Assert.Equal(0, rig.Writer.CallsFor(empty));
+        Assert.True(File.Exists(empty));
+        var gap = Assert.Single(_gaps.Recorded);
+        Assert.Equal(GapReason.ServiceDown, gap.Reason);
+        Assert.Equal(T0.AddSeconds(-56.5), gap.Start);
+        Assert.Equal(child.StartedUtc, gap.End);
+    }
+
+    [Fact]
+    public async Task An_empty_middle_leftover_is_skipped()
+    {
+        string? newest = null;
+        await using var rig = new SegmentRig(this, p => p == newest ? T0.AddSeconds(-50) : null);
+        var older = rig.Touch(T0.AddSeconds(-60));
+        var empty = rig.TouchEmpty(T0.AddSeconds(-58));
+        newest = rig.Touch(T0.AddSeconds(-56));
+        rig.Supervisor.Start();
+        await _launcher.NextAsync();
+        await rig.Supervisor.StopAsync();
+
+        Assert.Equal(2, rig.Writer.Written.Count);
+        Assert.Contains(new ClosedSegment(older, T0.AddSeconds(-60), T0.AddSeconds(-56)), rig.Writer.Written);
+        Assert.Contains(new ClosedSegment(newest, T0.AddSeconds(-56), T0.AddSeconds(-50)), rig.Writer.Written);
+        Assert.Equal(0, rig.Writer.CallsFor(empty));
+        Assert.Equal(T0.AddSeconds(-50), Assert.Single(_gaps.Recorded).Start);
+    }
+
+    [Fact]
+    public async Task When_every_leftover_is_empty_no_row_is_written_and_the_gap_starts_at_the_newest_last_write()
+    {
+        string? newest = null;
+        await using var rig = new SegmentRig(this, p => p == newest ? T0.AddSeconds(-57) : T0.AddSeconds(-59));
+        rig.TouchEmpty(T0.AddSeconds(-60));
+        newest = rig.TouchEmpty(T0.AddSeconds(-58));
+        rig.Supervisor.Start();
+        var child = await _launcher.NextAsync();
+        await rig.Supervisor.StopAsync();
+
+        Assert.Equal(0, rig.Writer.Calls);
+        var gap = Assert.Single(_gaps.Recorded);
+        Assert.Equal(GapReason.ServiceDown, gap.Reason);
+        Assert.Equal(T0.AddSeconds(-57), gap.Start);
+        Assert.Equal(child.StartedUtc, gap.End);
+    }
+
+    [Fact]
+    public async Task A_leftover_whose_size_cannot_be_read_is_kept()
+    {
+        string? newest = null;
+        await using var rig = new SegmentRig(this, p => p == newest ? T0.AddSeconds(-50) : null, _ => null);
+        var older = rig.Touch(T0.AddSeconds(-60));
+        newest = rig.TouchEmpty(T0.AddSeconds(-58));
+        rig.Supervisor.Start();
+        await _launcher.NextAsync();
+        await rig.Supervisor.StopAsync();
+
+        Assert.Equal(2, rig.Writer.Written.Count);
+        Assert.Contains(new ClosedSegment(older, T0.AddSeconds(-60), T0.AddSeconds(-58)), rig.Writer.Written);
+        Assert.Contains(new ClosedSegment(newest, T0.AddSeconds(-58), T0.AddSeconds(-50)), rig.Writer.Written);
+        Assert.Equal(T0.AddSeconds(-50), Assert.Single(_gaps.Recorded).Start);
+    }
+
+    [Fact]
+    public async Task A_later_poll_does_not_index_an_empty_leftover()
+    {
+        string? last = null;
+        await using var rig = new SegmentRig(this, p => p == last ? T0.AddSeconds(-57) : null);
+        last = rig.Touch(T0.AddSeconds(-60));
+        var empty = rig.TouchEmpty(T0.AddSeconds(-56));
+        rig.Supervisor.Start();
+        await _launcher.NextAsync();
+        await UntilAsync(() => rig.Writer.Written.Count == 1);
+
+        rig.Touch(T0);
+        rig.Touch(T0.AddSeconds(2));
+        rig.Tick();
+        await UntilAsync(() => rig.Writer.Written.Count == 2);
+        rig.Tick();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new ClosedSegment(last, T0.AddSeconds(-60), T0.AddSeconds(-57)), rig.Writer.Written[0]);
+        Assert.Equal(new ClosedSegment(rig.Writer.Written[1].Path, T0, T0.AddSeconds(2)), rig.Writer.Written[1]);
+        Assert.Equal(0, rig.Writer.CallsFor(empty));
     }
 
     private sealed class ManualClock(DateTimeOffset start) : TimeProvider

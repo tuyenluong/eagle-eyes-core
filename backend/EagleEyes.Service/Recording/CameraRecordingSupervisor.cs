@@ -50,6 +50,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     private readonly TimeSpan _pollInterval;
     private readonly Func<TimeSpan, CancellationToken, Task> _pollDelay;
     private readonly Func<string, DateTimeOffset?> _lastWriteTimeOf;
+    private readonly Func<string, long?> _sizeOf;
     private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private CancellationTokenSource? _stop;
@@ -80,6 +81,10 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     /// Reads a file's last-write time (UTC), or null when unknown; used to close the segment a previous
     /// run was writing when it died. Defaults to the file system's last-write time.
     /// </param>
+    /// <param name="sizeOf">
+    /// Reads a file's size in bytes, or null when unknown; a leftover known to be empty is skipped by the
+    /// startup sweep. Defaults to the file system's length.
+    /// </param>
     public CameraRecordingSupervisor(
         CameraId camera,
         IRecordingProcessLauncher launcher,
@@ -97,9 +102,11 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         TimeSpan? pollInterval = null,
         Func<TimeSpan, CancellationToken, Task>? pollDelay = null,
         SegmentContainer container = SegmentContainer.MpegTs,
-        Func<string, DateTimeOffset?>? lastWriteTimeOf = null)
+        Func<string, DateTimeOffset?>? lastWriteTimeOf = null,
+        Func<string, long?>? sizeOf = null)
     {
         _lastWriteTimeOf = lastWriteTimeOf ?? LastWriteTimeOf;
+        _sizeOf = sizeOf ?? SizeOf;
         _segments = segments;
         _segmentFolder = segmentFolder;
         _container = container;
@@ -329,9 +336,26 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         }
     }
 
+    // The file's size in bytes, or null when the file is gone or the size cannot be read.
+    private static long? SizeOf(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     // Indexes the segment files a previous run left in the folder. The newest was still being written
     // when that run ended, so it closes at its last-write time. Returns that time, which is when
     // recording stopped, or null when there was no leftover or its time is unknown.
+    // An empty leftover holds no video and, when it is the newest, its last-write time is its creation
+    // time, so it is skipped: the newest non-empty leftover closes at its own last-write time instead.
+    // A file whose size cannot be read is kept. When every leftover is empty, no row is written and
+    // the newest empty file's last-write time is returned, the last moment the previous run was seen.
     private async Task<DateTimeOffset?> SweepLeftoversAsync(CancellationToken token)
     {
         if (_segments is null || _segmentFolder is null) return null;
@@ -347,9 +371,29 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             }
 
             if (leftovers.Count == 0) return null;
-            var newest = leftovers.MaxBy(l => l.Stamp).Path;
-            newestEnd = _lastWriteTimeOf(newest);
-            closed = SegmentCloseDetector.Detect(leftovers.Select(l => l.Path), _container, newestEnd, CreationTimeOf);
+            List<(string Path, DateTimeOffset Stamp)> kept = [];
+            foreach (var leftover in leftovers)
+            {
+                if (_sizeOf(leftover.Path) == 0)
+                {
+                    _logger.LogWarning("Skipping empty leftover segment {Path} for camera {Camera}", leftover.Path, Camera);
+                }
+                else
+                {
+                    kept.Add(leftover);
+                }
+            }
+
+            if (kept.Count == 0)
+            {
+                newestEnd = _lastWriteTimeOf(leftovers.MaxBy(l => l.Stamp).Path);
+                closed = [];
+            }
+            else
+            {
+                newestEnd = _lastWriteTimeOf(kept.MaxBy(l => l.Stamp).Path);
+                closed = SegmentCloseDetector.Detect(kept.Select(l => l.Path), _container, newestEnd, CreationTimeOf);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
