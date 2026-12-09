@@ -19,7 +19,12 @@ jobs:
         # the release publishes, so a bad download fails the job instead of silently skipping.
       - name: Download the pinned MediaMTX
         run: pwsh tools/Bench/stream-rig/download-mediamtx.ps1
-      - run: dotnet test --solution EagleEyes.sln --no-build
+        # xunit v3's own TRX report (the Microsoft.Testing.Extensions.TrxReport package is not
+        # referenced, so --report-trx does not exist here). One .trx per test assembly.
+      - run: dotnet test --solution EagleEyes.sln --no-build --report-xunit-trx --results-directory ${{ runner.temp }}/trx
+      - name: Annotate failed tests
+        if: failure()
+        run: pwsh tools/ci/annotate-failed-tests.ps1 -Directory "${{ runner.temp }}/trx"
 
 # Windows is the only job on purpose. macOS minutes on GitHub-hosted runners are the scarce
 # resource here, and this job already covers the whole solution on the platform the product
