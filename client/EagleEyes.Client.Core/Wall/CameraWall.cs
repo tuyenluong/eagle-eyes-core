@@ -24,6 +24,11 @@ public sealed class CameraWall : IDisposable
     private IReadOnlyList<string> _cameras = [];
     private bool _disposed;
 
+    // Bumped by every view change. A tile's StateChanged handler can change the view (page, layout,
+    // fullscreen, dispose) while an outer Apply is still looping; the outer loop then stops, so it does
+    // not undo the newer view with its stale page and layout.
+    private int _viewVersion;
+
     public CameraWall(ITileDecoderFactory factory, TimeProvider time, TileTimings? timings = null, int layout = 9)
     {
         _factory = factory;
@@ -88,11 +93,16 @@ public sealed class CameraWall : IDisposable
             ?? throw new InvalidOperationException($"Tile {tileIndex} has no camera to show fullscreen.");
 
         FullscreenTile = tileIndex;
+        var version = ++_viewVersion;
         for (var i = 0; i < TileCount; i++)
         {
             if (i != tileIndex)
             {
                 GetSlot(i).Release();
+                if (version != _viewVersion)
+                {
+                    return;
+                }
             }
         }
         target.Show(cameraId, StreamKind.Main);
@@ -125,6 +135,7 @@ public sealed class CameraWall : IDisposable
             return;
         }
         _disposed = true;
+        _viewVersion++;
         foreach (var slot in _slots)
         {
             slot?.Dispose();
@@ -135,6 +146,7 @@ public sealed class CameraWall : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         FullscreenTile = null;
+        var version = ++_viewVersion;
         var first = PageIndex * TileCount;
         for (var i = 0; i < MaxTiles; i++)
         {
@@ -146,6 +158,10 @@ public sealed class CameraWall : IDisposable
             else
             {
                 _slots[i]?.Release();
+            }
+            if (version != _viewVersion)
+            {
+                return;
             }
         }
     }

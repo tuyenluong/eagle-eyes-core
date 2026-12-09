@@ -8,6 +8,7 @@ public sealed class WallTile : IDisposable
 
     // Token of the open whose callbacks count; 0 (never issued) when nothing is open.
     private long _currentToken;
+    private bool _disposed;
 
     internal WallTile(int index, ITileDecoder decoder, TileStateMachine machine)
     {
@@ -33,8 +34,7 @@ public sealed class WallTile : IDisposable
             return;
         }
         Release();
-        Machine.Assign(cameraId, kind);
-        OpenDecoder(cameraId, kind);
+        ConnectAndOpen(() => Machine.Assign(cameraId, kind), cameraId, kind);
     }
 
     internal void Release()
@@ -48,14 +48,36 @@ public sealed class WallTile : IDisposable
     internal void Tick()
     {
         Machine.Tick();
-        if (Machine.State == TileState.Failed && Machine.CameraId is { } cameraId && Machine.Retry())
+        if (Machine.State == TileState.Failed && Machine.CameraId is { } cameraId)
         {
-            OpenDecoder(cameraId, Machine.Stream);
+            ConnectAndOpen(Machine.Retry, cameraId, Machine.Stream);
+        }
+    }
+
+    // The transition raises StateChanged before the decoder is opened, and a handler may release, close or
+    // reassign this tile (or switch layout, or dispose the wall) from there. Open only if the tile is still
+    // connecting to this camera and stream, is not disposed, and no nested call has opened the decoder in the
+    // meantime; otherwise a decoder would stay open on an Idle tile, or show a different camera than the tile.
+    private void ConnectAndOpen(Func<bool> toConnecting, string cameraId, StreamKind kind)
+    {
+        var lastTokenBefore = Interlocked.Read(ref _lastToken);
+        if (!toConnecting())
+        {
+            return;
+        }
+        if (!_disposed
+            && Machine.State == TileState.Connecting
+            && Machine.CameraId == cameraId
+            && Machine.Stream == kind
+            && Interlocked.Read(ref _lastToken) == lastTokenBefore)
+        {
+            OpenDecoder(cameraId, kind);
         }
     }
 
     public void Dispose()
     {
+        _disposed = true;
         _decoder.FrameDecoded -= OnFrameDecoded;
         _decoder.Failed -= OnDecoderFailed;
         Machine.StateChanged -= OnStateChanged;

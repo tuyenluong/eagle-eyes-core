@@ -216,11 +216,26 @@ public class TileStateMachineTests
     public void ReleaseRejectedWhenIdle() => AssertRejected(TileState.Idle, m => m.Release());
 
     [Fact]
-    public void StalledDoesNotTimeOutOrStallAgainOnTick()
+    public void StalledDoesNotFailOrStallAgainOnTickBeforeLimit()
     {
         var m = In(TileState.Stalled);
-        _time.Advance(TimeSpan.FromMinutes(5));
+        _time.Advance(Timings.StallToFailedLimit - TimeSpan.FromMilliseconds(1));
         AssertRejected(TileState.Stalled, _ => m.Tick(), m);
+    }
+
+    [Fact]
+    public void StalledPastLimitFailsAndSchedulesRetry()
+    {
+        var m = In(TileState.Stalled);
+        _time.Advance(Timings.StallToFailedLimit);
+
+        Assert.True(m.Tick());
+
+        Assert.Equal(TileState.Failed, m.State);
+        Assert.Equal("stalled too long", m.Reason);
+        AssertLastChange(TileState.Stalled, TileState.Failed);
+        Assert.Equal(1, m.FailedAttempts);
+        Assert.Equal(_time.GetUtcNow() + Timings.RetryBaseDelay, m.NextRetryAt);
     }
 
     private void AssertRejected(TileState from, Func<TileStateMachine, bool> transition, TileStateMachine? existing = null)

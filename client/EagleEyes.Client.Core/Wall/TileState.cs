@@ -11,7 +11,7 @@ public enum TileState
     Playing,
     /// <summary>Was playing, but no frame arrived within the stall threshold.</summary>
     Stalled,
-    /// <summary>Decoder error or connect timeout; waits for its backoff before a retry.</summary>
+    /// <summary>Decoder error, connect timeout, or stalled too long; waits for its backoff before a retry.</summary>
     Failed,
 }
 
@@ -39,6 +39,15 @@ public sealed record TileTimings(
     TimeSpan RetryBaseDelay,
     TimeSpan RetryMaxDelay)
 {
+    /// <summary>Default for <see cref="StallToFailedLimit"/>.</summary>
+    public static readonly TimeSpan DefaultStallToFailedLimit = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// How long a tile may stay Stalled before it counts as Failed and enters the retry backoff,
+    /// so a camera that played once and then died is shown as dead and retried instead of Stalled forever.
+    /// </summary>
+    public TimeSpan StallToFailedLimit { get; init; } = DefaultStallToFailedLimit;
+
     public static TileTimings Default { get; } = new(
         StallThreshold: TimeSpan.FromSeconds(3),
         ConnectTimeout: TimeSpan.FromSeconds(10),

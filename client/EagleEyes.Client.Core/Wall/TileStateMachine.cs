@@ -4,7 +4,7 @@ namespace EagleEyes.Client.Core.Wall;
 /// State of one tile. Every transition is an explicit method that returns <c>false</c> and leaves the
 /// state unchanged when it is not valid from the current state. Decoder callbacks can arrive late from
 /// another thread (a frame after a release), so a rejected transition is a normal outcome, not an exception.
-/// Time-based transitions (stall, connect timeout) happen in <see cref="Tick"/>.
+/// Time-based transitions (stall, connect timeout, stalled too long) happen in <see cref="Tick"/>.
 /// </summary>
 public sealed class TileStateMachine(TimeProvider time, TileTimings timings)
 {
@@ -88,6 +88,10 @@ public sealed class TileStateMachine(TimeProvider time, TileTimings timings)
             else if (State == TileState.Connecting && now - _enteredAt >= timings.ConnectTimeout)
             {
                 change = FailLocked("connect timeout");
+            }
+            else if (State == TileState.Stalled && now - _enteredAt >= timings.StallToFailedLimit)
+            {
+                change = FailLocked("stalled too long");
             }
         }
         Raise(change);
