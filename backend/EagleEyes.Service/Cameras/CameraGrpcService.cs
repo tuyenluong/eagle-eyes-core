@@ -10,6 +10,7 @@ public sealed class CameraGrpcService(ICameraSource source, ILogger<CameraGrpcSe
     /// <inheritdoc />
     public override async Task<ListCamerasResponse> ListCameras(ListCamerasRequest request, ServerCallContext context)
     {
+        SchemaVersionGate.Require(request.SchemaVersion);
         var cameras = await source.ListAsync(context.CancellationToken);
         var response = new ListCamerasResponse();
         response.Cameras.AddRange(cameras.Select(c => new Camera

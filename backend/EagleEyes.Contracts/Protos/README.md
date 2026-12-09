@@ -46,3 +46,10 @@ Statuses:
 
 Not covered yet: a client whose cursor is greater than anything stored (for example after the
 database was replaced) gets live events only, with no error.
+
+## Every request carries schema_version
+
+Every request message has `uint32 schema_version = 1`. `0` (unset) is refused, as is any version the
+server does not read. The server checks it before doing anything else, through the one helper
+`SchemaVersionGate.Require` in the Service project, and answers `FAILED_PRECONDITION` naming the
+received version and the supported ones. Any new rpc must carry the field and call the helper first.

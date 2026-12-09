@@ -16,7 +16,10 @@ service CameraService {
   rpc ListCameras(ListCamerasRequest) returns (ListCamerasResponse);
 }
 
-message ListCamerasRequest {}
+message ListCamerasRequest {
+  // Contract version the caller speaks; 0 (unset) is refused. See README.md.
+  uint32 schema_version = 1;
+}
 
 message ListCamerasResponse {
   repeated Camera cameras = 1;

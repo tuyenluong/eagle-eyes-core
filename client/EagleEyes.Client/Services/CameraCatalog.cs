@@ -1,4 +1,5 @@
 using EagleEyes.Client.Models;
+using EagleEyes.Contracts;
 using EagleEyes.Contracts.V1; // The ONLY file in the client allowed to import this namespace.
 using Grpc.Core;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,7 @@ public sealed class CameraCatalog(
         try
         {
             var response = await client.ListCamerasAsync(
-                new ListCamerasRequest(), deadline: deadline, cancellationToken: cancellationToken);
+                new ListCamerasRequest { SchemaVersion = EventSchema.CurrentVersion }, deadline: deadline, cancellationToken: cancellationToken);
             return response.Cameras
                 .Select(c => new CameraInfo(c.Id, c.DisplayName, c.StreamPath, c.Enabled))
                 .ToList();

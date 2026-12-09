@@ -1,4 +1,6 @@
+using EagleEyes.Contracts;
 using EagleEyes.Contracts.V1;
+using Grpc.Core;
 using EagleEyes.Service;
 using Grpc.Net.Client;
 using EagleEyes.Service.Cameras;
@@ -57,7 +59,7 @@ public sealed class CameraServiceTests : IAsyncLifetime
         using var channel = GrpcChannel.ForAddress(_grpcUrl);
         var client = new CameraService.CameraServiceClient(channel);
 
-        var response = await client.ListCamerasAsync(new ListCamerasRequest(), cancellationToken: TestContext.Current.CancellationToken);
+        var response = await client.ListCamerasAsync(new ListCamerasRequest { SchemaVersion = EventSchema.CurrentVersion }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, response.Cameras.Count);
         Assert.Equal(new Camera { Id = "a", DisplayName = "Alpha", StreamPath = "pa", Enabled = true }, response.Cameras[0]);
@@ -71,7 +73,7 @@ public sealed class CameraServiceTests : IAsyncLifetime
         using var channel = GrpcChannel.ForAddress(_grpcUrl);
         var client = new CameraService.CameraServiceClient(channel);
 
-        var response = await client.ListCamerasAsync(new ListCamerasRequest(), cancellationToken: TestContext.Current.CancellationToken);
+        var response = await client.ListCamerasAsync(new ListCamerasRequest { SchemaVersion = EventSchema.CurrentVersion }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -80,6 +82,52 @@ public sealed class CameraServiceTests : IAsyncLifetime
                 new Camera { Id = "cam03", DisplayName = "Warehouse", StreamPath = "cam03", Enabled = false },
             ],
             response.Cameras);
+    }
+
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(99u)]
+    public async Task ListCameras_refuses_an_unsupported_version(uint version)
+    {
+        await StartAsync(s => s.AddSingleton<ICameraSource, FakeSource>());
+        using var channel = GrpcChannel.ForAddress(_grpcUrl);
+        var client = new CameraService.CameraServiceClient(channel);
+
+        var ex = await Assert.ThrowsAsync<RpcException>(async () =>
+            await client.ListCamerasAsync(new ListCamerasRequest { SchemaVersion = version }, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(StatusCode.FailedPrecondition, ex.StatusCode);
+        Assert.Contains($"schema_version {version}", ex.Status.Detail);
+        Assert.Contains($"{EventSchema.CurrentVersion}", ex.Status.Detail);
+    }
+
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(99u)]
+    public async Task GetConfig_refuses_an_unsupported_version(uint version)
+    {
+        await StartAsync();
+        using var channel = GrpcChannel.ForAddress(_grpcUrl);
+        var client = new VmsService.VmsServiceClient(channel);
+
+        var ex = await Assert.ThrowsAsync<RpcException>(async () =>
+            await client.GetConfigAsync(new GetConfigRequest { SchemaVersion = version }, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(StatusCode.FailedPrecondition, ex.StatusCode);
+        Assert.Contains($"schema_version {version}", ex.Status.Detail);
+    }
+
+    [Fact]
+    public async Task GetConfig_with_the_right_version_is_still_unimplemented()
+    {
+        await StartAsync();
+        using var channel = GrpcChannel.ForAddress(_grpcUrl);
+        var client = new VmsService.VmsServiceClient(channel);
+
+        var ex = await Assert.ThrowsAsync<RpcException>(async () =>
+            await client.GetConfigAsync(new GetConfigRequest { SchemaVersion = EventSchema.CurrentVersion }, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(StatusCode.Unimplemented, ex.StatusCode);
     }
 
     [Fact]

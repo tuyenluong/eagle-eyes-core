@@ -6,8 +6,8 @@ namespace EagleEyes.Service.Events;
 
 /// <summary>
 /// gRPC adapter for VmsService (seam S12). StreamEvents is the event feed with cursor catch-up; see
-/// "Event stream catch-up" in backend/EagleEyes.Contracts/Protos/README.md. GetConfig is not
-/// implemented here (base class answers UNIMPLEMENTED); it belongs to another slice.
+/// "Event stream catch-up" in backend/EagleEyes.Contracts/Protos/README.md. GetConfig checks the
+/// version, then is not implemented here (base class answers UNIMPLEMENTED); it belongs to another slice.
 /// </summary>
 public sealed class VmsGrpcService(EventStore store, EventBroadcaster broadcaster, ILogger<VmsGrpcService> logger)
     : VmsService.VmsServiceBase
@@ -17,10 +17,15 @@ public sealed class VmsGrpcService(EventStore store, EventBroadcaster broadcaste
 
     // Field names as the caller sees them, taken from the generated descriptor so the messages
     // follow the contract instead of restating it.
-    private static readonly string SchemaVersionField =
-        StreamEventsRequest.Descriptor.FindFieldByNumber(StreamEventsRequest.SchemaVersionFieldNumber).Name;
     private static readonly string ResumeAfterField =
         StreamEventsRequest.Descriptor.FindFieldByNumber(StreamEventsRequest.ResumeAfterFieldNumber).Name;
+
+    /// <inheritdoc />
+    public override Task<GetConfigResponse> GetConfig(GetConfigRequest request, ServerCallContext context)
+    {
+        SchemaVersionGate.Require(request.SchemaVersion);
+        return base.GetConfig(request, context); // UNIMPLEMENTED until the config slice lands
+    }
 
     /// <inheritdoc />
     public override async Task StreamEvents(
@@ -28,13 +33,7 @@ public sealed class VmsGrpcService(EventStore store, EventBroadcaster broadcaste
         IServerStreamWriter<StreamedEvent> responseStream,
         ServerCallContext context)
     {
-        if (!EventSchema.IsSupported(request.SchemaVersion))
-        {
-            throw new RpcException(new Status(
-                StatusCode.FailedPrecondition,
-                $"{SchemaVersionField} {request.SchemaVersion} is not supported; this server streams {SchemaVersionField} " +
-                $"{string.Join(", ", EventSchema.SupportedVersions.Order())}."));
-        }
+        SchemaVersionGate.Require(request.SchemaVersion);
 
         var ct = context.CancellationToken;
 
