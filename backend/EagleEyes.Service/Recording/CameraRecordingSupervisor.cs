@@ -49,6 +49,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     private readonly SegmentContainer _container;
     private readonly TimeSpan _pollInterval;
     private readonly Func<TimeSpan, CancellationToken, Task> _pollDelay;
+    private readonly Func<string, DateTimeOffset?> _lastWriteTimeOf;
     private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private CancellationTokenSource? _stop;
@@ -75,6 +76,10 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     /// Where the running child's pid is kept so a later run can kill it if this one dies without
     /// stopping it, or null to keep none.
     /// </param>
+    /// <param name="lastWriteTimeOf">
+    /// Reads a file's last-write time (UTC), or null when unknown; used to close the segment a previous
+    /// run was writing when it died. Defaults to the file system's last-write time.
+    /// </param>
     public CameraRecordingSupervisor(
         CameraId camera,
         IRecordingProcessLauncher launcher,
@@ -91,8 +96,10 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         string? segmentFolder = null,
         TimeSpan? pollInterval = null,
         Func<TimeSpan, CancellationToken, Task>? pollDelay = null,
-        SegmentContainer container = SegmentContainer.MpegTs)
+        SegmentContainer container = SegmentContainer.MpegTs,
+        Func<string, DateTimeOffset?>? lastWriteTimeOf = null)
     {
+        _lastWriteTimeOf = lastWriteTimeOf ?? LastWriteTimeOf;
         _segments = segments;
         _segmentFolder = segmentFolder;
         _container = container;
@@ -183,6 +190,20 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             {
                 return;
             }
+        }
+
+        // Runs before the first child starts, so no file of the new child can be taken for a leftover.
+        try
+        {
+            if (await SweepLeftoversAsync(stopping).ConfigureAwait(false) is { } leftoverEnd)
+            {
+                outageStart = leftoverEnd;
+                outageReason = GapReason.ServiceDown;
+            }
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        {
+            return;
         }
 
         while (!stopping.IsCancellationRequested)
@@ -291,6 +312,70 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         {
             return null;
         }
+    }
+
+    // The file's last-write time, or null when the file is gone or the time cannot be read.
+    private static DateTimeOffset? LastWriteTimeOf(string path)
+    {
+        try
+        {
+            var written = File.GetLastWriteTimeUtc(path);
+            if (written <= DateTime.FromFileTimeUtc(0)) return null;
+            return new DateTimeOffset(DateTime.SpecifyKind(written, DateTimeKind.Utc));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    // Indexes the segment files a previous run left in the folder. The newest was still being written
+    // when that run ended, so it closes at its last-write time. Returns that time, which is when
+    // recording stopped, or null when there was no leftover or its time is unknown.
+    private async Task<DateTimeOffset?> SweepLeftoversAsync(CancellationToken token)
+    {
+        if (_segments is null || _segmentFolder is null) return null;
+        List<(string Path, DateTimeOffset Stamp)> leftovers = [];
+        DateTimeOffset? newestEnd;
+        IReadOnlyList<ClosedSegment> closed;
+        try
+        {
+            if (!Directory.Exists(_segmentFolder)) return null;
+            foreach (var file in Directory.EnumerateFiles(_segmentFolder))
+            {
+                if (SegmentCloseDetector.TryParseStart(file, _container, out var stamp)) leftovers.Add((file, stamp));
+            }
+
+            if (leftovers.Count == 0) return null;
+            var newest = leftovers.MaxBy(l => l.Stamp).Path;
+            newestEnd = _lastWriteTimeOf(newest);
+            closed = SegmentCloseDetector.Detect(leftovers.Select(l => l.Path), _container, newestEnd, CreationTimeOf);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Could not list the leftover segments for camera {Camera}", Camera);
+            return null;
+        }
+        finally
+        {
+            // A later scan must never close a leftover: it would end the newest at the new child's first
+            // file, across the outage.
+            foreach (var (path, _) in leftovers) _reported.Add(path);
+        }
+
+        foreach (var segment in closed)
+        {
+            try
+            {
+                await _segments.RecordClosedAsync(Camera, segment, token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "Could not index leftover segment {Path} for camera {Camera}", segment.Path, Camera);
+            }
+        }
+
+        return newestEnd;
     }
 
     // Reports each newly closed segment once. A writer failure is logged; it is retried on the next scan.
