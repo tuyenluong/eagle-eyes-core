@@ -11,6 +11,7 @@ namespace EagleEyes.Service
     using EagleEyes.Service.Events;
     using EagleEyes.Service.MediaServer;
     using EagleEyes.Service.Recording;
+    using EagleEyes.Service.Retention;
     using Microsoft.Extensions.Options;
 
     /// <summary>Builds the service host.</summary>
@@ -50,6 +51,9 @@ namespace EagleEyes.Service
 
             // Seam S4: the recorder. With Recording:Enabled, the enabled cameras record from host start to host stop.
             builder.Services.AddRecorder(builder.Configuration);
+
+            // Retention: deletes old segments and rows. Off unless Retention:Enabled.
+            builder.Services.AddRetention(builder.Configuration);
 
             configureServices?.Invoke(builder.Services);
 

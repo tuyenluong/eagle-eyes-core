@@ -82,4 +82,31 @@ public static class RetentionRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RetentionOptions>, RetentionOptionsValidator>());
         return services;
     }
+
+    /// <summary>Registers the retention pass and the hosted service that runs it. Call after the recorder and the data context options are registered.</summary>
+    /// <param name="services">The container.</param>
+    /// <param name="configuration">Where the "Retention" and "Recording" sections come from.</param>
+    /// <returns>The container, for chaining.</returns>
+    public static IServiceCollection AddRetention(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddRetentionOptions(configuration);
+        services.Configure<RecordingOptionsRoot>(configuration.GetSection("Recording"));
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IVolumeInfo, DriveVolumeInfo>();
+        services.TryAddSingleton<IRetentionSegmentStore, DbRetentionSegmentStore>();
+        services.TryAddSingleton<RetentionPass>();
+
+        // Read from configuration, not IOptions: reading the options validates them, and they only matter when enabled.
+        var section = configuration.GetSection(RetentionOptions.SectionName);
+        services.AddHostedService(sp => new RetentionHostedService(
+            section.GetValue<bool>(nameof(RetentionOptions.Enabled)),
+            section.GetValue<int?>(nameof(RetentionOptions.IntervalSeconds)) ?? new RetentionOptions().IntervalSeconds,
+            sp.GetRequiredService<RetentionPass>,
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<RetentionHostedService>>()));
+        return services;
+    }
 }
