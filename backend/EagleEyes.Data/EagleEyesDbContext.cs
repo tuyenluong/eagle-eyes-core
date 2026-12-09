@@ -1,3 +1,4 @@
+using EagleEyes.Core;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
@@ -123,6 +124,7 @@ public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> opti
         configurationBuilder.Properties<StreamKind>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<RetentionTarget>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<SegmentStartClock>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<RecordingMode>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<GapReason>().HaveConversion<string>().HaveMaxLength(32);
     }
 
@@ -132,6 +134,7 @@ public sealed class EagleEyesDbContext(DbContextOptions<EagleEyesDbContext> opti
         {
             e.ToTable("sites");
             e.HasKey(x => x.SiteId);
+            e.Property(x => x.RecordingMode).HasDefaultValue(RecordingMode.VMS);
         });
 
         b.Entity<Camera>(e =>

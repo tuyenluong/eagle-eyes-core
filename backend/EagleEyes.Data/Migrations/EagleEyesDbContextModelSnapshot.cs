@@ -14,7 +14,7 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209160130_CameraStreamPathAndRemoval";
+    public override string LastMigrationId => "20261209225055_RecordingMode";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -48,6 +48,11 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT")
                     .HasColumnName("name");
+
+                b.Property<string>("RecordingModeOverride")
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("recording_mode_override");
 
                 b.Property<string>("RemovedAt")
                     .HasColumnType("TEXT")
@@ -413,6 +418,14 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT")
                     .HasColumnName("name");
+
+                b.Property<string>("RecordingMode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT")
+                    .HasDefaultValue("VMS")
+                    .HasColumnName("recording_mode");
 
                 b.HasKey("SiteId");
 

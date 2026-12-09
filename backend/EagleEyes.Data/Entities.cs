@@ -1,3 +1,5 @@
+using EagleEyes.Core;
+
 namespace EagleEyes.Data;
 
 // Names come from the Integration Contract event schema (event columns), the Recorder/Integration
@@ -12,6 +14,8 @@ public sealed class Site
 {
     public string SiteId { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>Recording mode of every camera at the site that has no override of its own.</summary>
+    public RecordingMode RecordingMode { get; set; } = RecordingMode.VMS;
     public DateTimeOffset CreatedAt { get; set; }
     public List<Camera> Cameras { get; set; } = [];
 }
@@ -34,6 +38,8 @@ public sealed class Camera
     /// that footage and events stay intact until retention removes them; the camera leaves the camera list.
     /// </summary>
     public DateTimeOffset? RemovedAt { get; set; }
+    /// <summary>Per-camera recording mode. Null means the site default applies.</summary>
+    public RecordingMode? RecordingModeOverride { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Site? Site { get; set; }
     public List<CameraStream> Streams { get; set; } = [];
