@@ -7,13 +7,15 @@ namespace EagleEyes.Service.Retention;
 /// <param name="StartedAt">When the segment started.</param>
 /// <param name="EndedAt">When the segment ended.</param>
 /// <param name="SizeBytes">The file size.</param>
+/// <param name="RingMinutes">The camera's ring age in minutes when it is a Hybrid ring camera; null otherwise.</param>
 public sealed record RetentionCandidate(
     long Id,
     string CameraId,
     string Path,
     DateTimeOffset StartedAt,
     DateTimeOffset EndedAt,
-    long SizeBytes);
+    long SizeBytes,
+    int? RingMinutes = null);
 
 /// <summary>The state of the volume that holds the segment root.</summary>
 /// <param name="TotalBytes">The volume size.</param>
@@ -84,8 +86,9 @@ public static class RetentionPlanner
         var deletions = new List<PlannedDeletion>();
         var used = volume.TotalBytes - volume.FreeBytes;
 
+        // A ring camera keeps its segments for its own age; the global age still caps it. Everything else uses the global age.
         var aged = deletable
-            .Where(c => c.EndedAt < cutoff)
+            .Where(c => c.EndedAt < (c.RingMinutes is { } ring ? Max(cutoff, now - TimeSpan.FromMinutes(ring)) : cutoff))
             .OrderBy(c => c.StartedAt).ThenBy(c => c.Id)
             .ToList();
         foreach (var segment in aged)
@@ -116,6 +119,8 @@ public static class RetentionPlanner
 
         return new RetentionPlan(deletions, true);
     }
+
+    private static DateTimeOffset Max(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;
 
     /// <summary>True when <paramref name="path"/> lies strictly inside <paramref name="root"/> once both are normalised (so <c>..</c> cannot escape).</summary>
     internal static bool IsUnder(string path, string root)

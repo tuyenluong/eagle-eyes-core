@@ -1,4 +1,6 @@
+using EagleEyes.Core;
 using EagleEyes.Data;
+using EagleEyes.Service.Clips;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -45,8 +47,17 @@ public sealed class DbRetentionSegmentStore(DbContextOptions<EagleEyesDbContext>
             .Where(s => s.EndedAt != null)
             .Select(s => new { s.RecordingSegmentId, s.CameraId, s.Path, s.StartedAt, s.EndedAt, s.SizeBytes })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        // A ring age counts only for a camera whose effective mode is Hybrid (camera override, else site mode).
+        var rings = (await db.Cameras.AsNoTracking()
+                .Where(c => c.RingRetentionMinutes != null)
+                .Select(c => new { c.CameraId, c.RingRetentionMinutes, c.RecordingModeOverride, SiteMode = c.Site!.RecordingMode })
+                .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Where(c => RecordingModes.Effective(c.RecordingModeOverride, c.SiteMode) == RecordingMode.Hybrid)
+            .ToDictionary(c => c.CameraId, c => c.RingRetentionMinutes!.Value, StringComparer.Ordinal);
         return rows
-            .Select(s => new RetentionCandidate(s.RecordingSegmentId, s.CameraId, s.Path, s.StartedAt, s.EndedAt!.Value, s.SizeBytes))
+            .Select(s => new RetentionCandidate(s.RecordingSegmentId, s.CameraId, s.Path, s.StartedAt, s.EndedAt!.Value, s.SizeBytes,
+                rings.TryGetValue(s.CameraId, out var minutes) ? minutes : null))
             .ToList();
     }
 
@@ -65,7 +76,8 @@ public sealed class DbRetentionSegmentStore(DbContextOptions<EagleEyesDbContext>
 /// <param name="RowsHealed">Rows removed because their file was already gone.</param>
 /// <param name="Failures">Files that could not be deleted; their rows were kept.</param>
 /// <param name="VolumeTargetReached">False when the volume is still above the low-water mark after the plan.</param>
-public sealed record RetentionPassResult(int DeletedByAge, int DeletedByVolume, int RowsHealed, int Failures, bool VolumeTargetReached);
+/// <param name="SkippedLeased">Planned deletions skipped because an in-flight clip cut was reading the file; the next pass retries them.</param>
+public sealed record RetentionPassResult(int DeletedByAge, int DeletedByVolume, int RowsHealed, int Failures, bool VolumeTargetReached, int SkippedLeased = 0);
 
 /// <summary>One retention pass: heal missing-file rows, plan, then delete files and rows.</summary>
 public sealed class RetentionPass(
@@ -73,7 +85,8 @@ public sealed class RetentionPass(
     IVolumeInfo volume,
     IOptions<RecordingOptionsRoot> root,
     IOptions<RetentionOptions> options,
-    ILogger<RetentionPass> logger)
+    ILogger<RetentionPass> logger,
+    SegmentLeases? leases = null)
 {
     /// <summary>Runs one pass.</summary>
     /// <param name="now">The current UTC time.</param>
@@ -105,7 +118,7 @@ public sealed class RetentionPass(
 
         var plan = RetentionPlanner.Plan(live, now, volume.Read(segmentRoot), opts, segmentRoot);
 
-        int byAge = 0, byVolume = 0, failures = 0;
+        int byAge = 0, byVolume = 0, failures = 0, skipped = 0;
         foreach (var deletion in plan.Deletions)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -116,7 +129,16 @@ public sealed class RetentionPass(
             // Row first would leave an orphan file that the recorder's startup sweep would index again.
             try
             {
-                File.Delete(segment.Path); // a file already missing is not an error: it counts as deleted
+                // A file under an in-flight clip cut is left alone; the lease check and the delete are one step.
+                if (leases is null)
+                {
+                    File.Delete(segment.Path); // a file already missing is not an error: it counts as deleted
+                }
+                else if (!leases.TryDeleteUnleased(segment.Path, () => File.Delete(segment.Path)))
+                {
+                    skipped++;
+                    continue;
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -130,7 +152,7 @@ public sealed class RetentionPass(
             if (deletion.Reason == RetentionReason.Age) byAge++; else byVolume++;
         }
 
-        return new RetentionPassResult(byAge, byVolume, healed, failures, plan.VolumeTargetReached);
+        return new RetentionPassResult(byAge, byVolume, healed, failures, plan.VolumeTargetReached, skipped);
     }
 
     private void Log(RetentionCandidate row, string reason) =>

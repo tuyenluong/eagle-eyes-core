@@ -40,6 +40,11 @@ public sealed class Camera
     public DateTimeOffset? RemovedAt { get; set; }
     /// <summary>Per-camera recording mode. Null means the site default applies.</summary>
     public RecordingMode? RecordingModeOverride { get; set; }
+    /// <summary>
+    /// Minutes a Hybrid camera keeps its own segments (the ring). Null means no ring age: the global
+    /// retention rules apply. Ignored when the camera's effective recording mode is not Hybrid.
+    /// </summary>
+    public int? RingRetentionMinutes { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Site? Site { get; set; }
     public List<CameraStream> Streams { get; set; } = [];

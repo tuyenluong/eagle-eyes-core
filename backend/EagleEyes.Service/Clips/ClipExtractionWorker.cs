@@ -57,13 +57,16 @@ public sealed class DbClipEventStore(DbContextOptions<EagleEyesDbContext> option
 }
 
 /// <summary>The ffmpeg implementation of <see cref="IClipMaker"/>.</summary>
-public sealed class FfmpegClipMaker(FfmpegClipCutter cutter) : IClipMaker
+public sealed class FfmpegClipMaker(FfmpegClipCutter cutter, SegmentLeases? leases = null) : IClipMaker
 {
     /// <inheritdoc />
     public async Task MakeAsync(ClipPlanResult plan, DateTimeOffset eventTime, string clipPath, string snapshotPath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var entries = plan.Entries ?? throw new ArgumentException("The plan has no files.", nameof(plan));
+
+        // Constraint: retention must not delete a segment while this cut reads it, so the files stay leased until the snapshot is written too.
+        using var lease = leases?.Acquire(entries.Select(e => e.Path));
         await cutter.CutAsync(entries, clipPath, cancellationToken).ConfigureAwait(false);
 
         var at = entries.FirstOrDefault(e => eventTime >= e.StartedAt + e.In && eventTime <= e.StartedAt + e.Out) ?? entries[0];

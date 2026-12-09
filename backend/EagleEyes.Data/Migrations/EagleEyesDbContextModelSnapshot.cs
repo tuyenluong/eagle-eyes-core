@@ -14,7 +14,7 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209225055_RecordingMode";
+    public override string LastMigrationId => "20261209230617_RingRetentionMinutes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -57,6 +57,10 @@ partial class EagleEyesDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("RemovedAt")
                     .HasColumnType("TEXT")
                     .HasColumnName("removed_at");
+
+                b.Property<int?>("RingRetentionMinutes")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("ring_retention_minutes");
 
                 b.Property<string>("SerialNumber")
                     .HasColumnType("TEXT")

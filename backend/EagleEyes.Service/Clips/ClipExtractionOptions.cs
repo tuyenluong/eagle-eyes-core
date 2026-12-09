@@ -66,6 +66,7 @@ public static class ClipExtractionRegistration
         services.Configure<ClipExtractionOptions>(section);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ClipExtractionOptions>, ClipExtractionOptionsValidator>());
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<SegmentLeases>();
 
         // Read from configuration, not IOptions: reading the options validates them, and they only matter when enabled.
         if (!section.GetValue<bool>(nameof(ClipExtractionOptions.Enabled))) return services;
@@ -75,7 +76,7 @@ public static class ClipExtractionRegistration
         services.TryAddSingleton<IClipEventStore, DbClipEventStore>();
         services.TryAddSingleton<ClipArtefactResolver>();
         services.TryAddSingleton<IClipMaker>(sp => new FfmpegClipMaker(
-            new FfmpegClipCutter(configuration["Recording:FfmpegPath"] ?? "ffmpeg")));
+            new FfmpegClipCutter(configuration["Recording:FfmpegPath"] ?? "ffmpeg"), sp.GetRequiredService<SegmentLeases>()));
         services.TryAddSingleton(sp => new ClipExtractionQueue(
             sp.GetRequiredService<IOptions<ClipExtractionOptions>>().Value.QueueCapacity,
             sp.GetRequiredService<ILogger<ClipExtractionQueue>>()));
