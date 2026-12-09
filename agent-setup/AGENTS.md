@@ -1,9 +1,11 @@
 # Agent instructions for this repo
 
-This file sits at the repo root so an agent that just cloned the code repo reads it
-before anything else. It is for an agent that may not have the vault open.
-The vault is `eagle-eyes-doc`, cloned beside this repo. Its laws live in
-`agent-setup/RULES.md`. If that file is present, read it before the first edit.
+This is the project instruction file of the code repo. `CLAUDE.md` at the repo root
+points here, so an agent that just cloned the code repo reads it before anything else.
+There is no other `AGENTS.md` in this repo. It is for an agent that may not have the
+vault open. The vault is `eagle-eyes-doc`, cloned beside this repo. Its laws live in
+the vault's `agent-setup/RULES.md` (not in this folder). If that file is present, read it
+before the first edit.
 Where this file and `RULES.md` disagree, `RULES.md` wins. The commit-message
 section below is copied in full, so this file is enough when the vault is absent.
 

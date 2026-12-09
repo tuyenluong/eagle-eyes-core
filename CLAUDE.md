@@ -1,3 +1,5 @@
 # Eagle Eyes code
 
-Read `AGENTS.md` in this folder before any edit. It is the project instruction file.
+The project instruction file is `agent-setup/AGENTS.md`. Read it before any edit.
+
+@agent-setup/AGENTS.md
