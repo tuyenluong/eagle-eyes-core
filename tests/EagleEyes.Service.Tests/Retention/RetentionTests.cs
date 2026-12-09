@@ -162,4 +162,31 @@ public sealed class RetentionTests
     [InlineData(100, -1)]
     public void Bad_volume_is_an_argument_error(long total, long free) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => RetentionPlanner.Plan([], Now, new VolumeState(total, free), Opts, Root));
+
+    [Fact]
+    public void Dot_dot_escape_is_not_under_the_root()
+    {
+        Assert.False(RetentionPlanner.IsUnder("/rec/../clips/x.mp4", Root));
+        var plan = RetentionPlanner.Plan(
+            [Seg(1, "a", 50, path: "/rec/../clips/x.mp4"), Seg(2, "a", 49), Seg(3, "a", 1)], Now, Vol(30), Opts, Root);
+        Assert.Equal([2L], Ids(plan));
+    }
+
+    [Fact]
+    public void Dot_dot_that_stays_inside_the_root_is_under()
+    {
+        Assert.True(RetentionPlanner.IsUnder("/rec/a/../b/x.ts", Root));
+        Assert.False(RetentionPlanner.IsUnder("/recx/a.ts", Root));
+        Assert.False(RetentionPlanner.IsUnder("/rec", Root));
+    }
+
+    [Theory]
+    [InlineData("/rec/")]
+    [InlineData("/rec//")]
+    public void IsUnder_accepts_a_root_with_trailing_separators(string root)
+    {
+        Assert.True(RetentionPlanner.IsUnder("/rec/a/1.ts", root));
+        Assert.False(RetentionPlanner.IsUnder("/recording/1.ts", root));
+        Assert.False(RetentionPlanner.IsUnder("/rec/../clips/1.ts", root));
+    }
 }

@@ -117,19 +117,31 @@ public static class RetentionPlanner
         return new RetentionPlan(deletions, true);
     }
 
-    private static bool IsUnder(string path, string root)
+    /// <summary>True when <paramref name="path"/> lies strictly inside <paramref name="root"/> once both are normalised (so <c>..</c> cannot escape).</summary>
+    internal static bool IsUnder(string path, string root)
     {
-        if (string.IsNullOrEmpty(path))
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(root))
         {
             return false;
         }
 
-        var prefix = root.TrimEnd('/', '\\');
-        if (!path.StartsWith(prefix, StringComparison.Ordinal) || path.Length == prefix.Length)
+        string fullPath, fullRoot;
+        try
+        {
+            fullPath = Path.GetFullPath(path);
+            fullRoot = Path.GetFullPath(root).TrimEnd('/', '\\');
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
         {
             return false;
         }
 
-        return path[prefix.Length] is '/' or '\\';
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!fullPath.StartsWith(fullRoot, comparison) || fullPath.Length == fullRoot.Length)
+        {
+            return false;
+        }
+
+        return fullPath[fullRoot.Length] is '/' or '\\';
     }
 }

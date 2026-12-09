@@ -91,7 +91,7 @@ public sealed class RetentionPass(
         var live = new List<RetentionCandidate>();
         foreach (var row in rows)
         {
-            if (IsUnder(row.Path, segmentRoot) && !File.Exists(row.Path))
+            if (RetentionPlanner.IsUnder(row.Path, segmentRoot) && !File.Exists(row.Path))
             {
                 await store.DeleteAsync(row.Id, cancellationToken).ConfigureAwait(false);
                 healed++;
@@ -135,13 +135,6 @@ public sealed class RetentionPass(
 
     private void Log(RetentionCandidate row, string reason) =>
         logger.LogInformation("Retention deleted camera {Camera} file {File} reason {Reason}", row.CameraId, Path.GetFileName(row.Path), reason);
-
-    private static bool IsUnder(string path, string root)
-    {
-        var prefix = root.TrimEnd('/', '\\');
-        return !string.IsNullOrEmpty(path) && path.StartsWith(prefix, StringComparison.Ordinal)
-            && path.Length > prefix.Length && path[prefix.Length] is '/' or '\\';
-    }
 }
 
 /// <summary>Just the output root from the "Recording" section, read without validating the rest.</summary>
