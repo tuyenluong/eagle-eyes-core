@@ -33,6 +33,36 @@ service VmsService {
   // Reads the effective configuration the AI server is being given (seam S7 payload).
   // This is a read of config, not an edit: edits are a separate card.
   rpc GetConfig(GetConfigRequest) returns (GetConfigResponse);
+
+  // Lists the recorded segments of one camera that overlap the UTC window [from, to), ordered
+  // by start ascending. Only closed segments are listed: one still being written has no end.
+  // NOT_FOUND for an unknown camera; INVALID_ARGUMENT when from >= to, when a bound is missing,
+  // or when the window is longer than 24 hours.
+  rpc ListSegments(ListSegmentsRequest) returns (ListSegmentsResponse);
+}
+
+message ListSegmentsRequest {
+  // Payload version the caller can read; rejected if unknown.
+  uint32 schema_version = 1;
+  string camera_id = 2;
+  // Window start, inclusive, UTC. Required.
+  google.protobuf.Timestamp from = 3;
+  // Window end, exclusive, UTC. Required. At most 24 hours after `from`.
+  google.protobuf.Timestamp to = 4;
+}
+
+message ListSegmentsResponse {
+  repeated SegmentInfo segments = 1;
+}
+
+// One recorded segment. It covers frame times t with start <= t < end (half-open). The
+// stream position of `start` is the beginning of the segment file, so a client anchors
+// the segment at (start, pts 0) with a duration of end - start.
+message SegmentInfo {
+  // Opaque segment id, stable for the life of the segment.
+  string segment_id = 1;
+  google.protobuf.Timestamp start = 2;
+  google.protobuf.Timestamp end = 3;
 }
 
 // ---------------------------------------------------------------------------

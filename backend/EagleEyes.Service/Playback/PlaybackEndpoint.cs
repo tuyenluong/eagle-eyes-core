@@ -66,9 +66,7 @@ public static class PlaybackEndpoint
             }
 
             // [start, end): a segment still being written has no end and is not served.
-            segment = await db.RecordingSegments.AsNoTracking()
-                .Where(s => s.CameraId == cameraId && s.EndedAt != null && s.StartedAt <= instant && s.EndedAt > instant)
-                .OrderByDescending(s => s.StartedAt)
+            segment = await SegmentIndex.Covering(db, cameraId, instant)
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

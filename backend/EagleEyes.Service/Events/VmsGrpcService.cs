@@ -1,6 +1,10 @@
 using EagleEyes.Contracts;
 using EagleEyes.Contracts.V1;
+using EagleEyes.Data;
+using EagleEyes.Service.Playback;
+using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
+using Microsoft.EntityFrameworkCore;
 
 namespace EagleEyes.Service.Events;
 
@@ -9,7 +13,11 @@ namespace EagleEyes.Service.Events;
 /// "Event stream catch-up" in backend/EagleEyes.Contracts/Protos/README.md. GetConfig checks the
 /// version, then is not implemented here (base class answers UNIMPLEMENTED); it belongs to another slice.
 /// </summary>
-public sealed class VmsGrpcService(EventStore store, EventBroadcaster broadcaster, ILogger<VmsGrpcService> logger)
+public sealed class VmsGrpcService(
+    EventStore store,
+    EventBroadcaster broadcaster,
+    DbContextOptions<EagleEyesDbContext> dbOptions,
+    ILogger<VmsGrpcService> logger)
     : VmsService.VmsServiceBase
 {
     /// <summary>Rows read from the store per catch-up page.</summary>
@@ -25,6 +33,53 @@ public sealed class VmsGrpcService(EventStore store, EventBroadcaster broadcaste
     {
         SchemaVersionGate.Require(request.SchemaVersion);
         return base.GetConfig(request, context); // UNIMPLEMENTED until the config slice lands
+    }
+
+    /// <summary>Longest window ListSegments accepts.</summary>
+    internal static readonly TimeSpan MaxSegmentWindow = TimeSpan.FromHours(24);
+
+    /// <inheritdoc />
+    public override async Task<ListSegmentsResponse> ListSegments(ListSegmentsRequest request, ServerCallContext context)
+    {
+        SchemaVersionGate.Require(request.SchemaVersion);
+        if (request.From is null || request.To is null)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "from and to are required."));
+        }
+
+        var from = request.From.ToDateTimeOffset();
+        var to = request.To.ToDateTimeOffset();
+        if (from >= to)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "from must be before to."));
+        }
+
+        if (to - from > MaxSegmentWindow)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument,
+                $"The window is longer than the {MaxSegmentWindow.TotalHours:0} hour maximum."));
+        }
+
+        var ct = context.CancellationToken;
+        await using var db = new EagleEyesDbContext(dbOptions);
+        if (!await db.Cameras.AsNoTracking().AnyAsync(c => c.CameraId == request.CameraId, ct))
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, $"No camera with id '{request.CameraId}'."));
+        }
+
+        var rows = await SegmentIndex.Overlapping(db, request.CameraId, from, to).ToListAsync(ct);
+        var response = new ListSegmentsResponse();
+        foreach (var r in rows)
+        {
+            response.Segments.Add(new SegmentInfo
+            {
+                SegmentId = r.RecordingSegmentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Start = Timestamp.FromDateTimeOffset(r.StartedAt.ToUniversalTime()),
+                End = Timestamp.FromDateTimeOffset(r.EndedAt!.Value.ToUniversalTime()),
+            });
+        }
+
+        return response;
     }
 
     /// <inheritdoc />

@@ -12,7 +12,7 @@ public interface IAlarmFeed
 /// <summary>Recorded segments of a camera in a time window, plus the server's 404 reason if it gave one.</summary>
 public sealed record ClipLookup(IReadOnlyList<RecordedSegment> Segments, string? ServerReason = null);
 
-/// <summary>Source of recorded segments. No playback RPC exists in the contracts yet, so the registered implementation is a stub.</summary>
+/// <summary>Source of recorded segments. The registered implementation is GrpcPlaybackClipSource.</summary>
 public interface IPlaybackClipSource
 {
     Task<ClipLookup> GetSegmentsAsync(string cameraId, TimeRange window, CancellationToken cancellationToken);
@@ -29,7 +29,7 @@ public sealed class NullAlarmFeed : IAlarmFeed
     }
 }
 
-/// <summary>Stub until a playback RPC exists: reports no segments, so every alarm opens as "no footage".</summary>
+/// <summary>Stub, kept for tests and design time: reports no segments, so every alarm opens as "no footage".</summary>
 public sealed class NullPlaybackClipSource : IPlaybackClipSource
 {
     public Task<ClipLookup> GetSegmentsAsync(string cameraId, TimeRange window, CancellationToken cancellationToken) =>

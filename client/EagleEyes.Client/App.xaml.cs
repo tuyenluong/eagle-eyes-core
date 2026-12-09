@@ -41,8 +41,7 @@ public partial class App : Application
             builder.Services.AddGrpcClient<VmsService.VmsServiceClient>((sp, o) =>
                 o.Address = new Uri(sp.GetRequiredService<IOptions<ClientSettings>>().Value.BackendAddress));
             builder.Services.AddSingleton<IAlarmFeed, GrpcAlarmFeed>();
-            // No playback RPC exists in the contracts yet: the stub reports no segments.
-            builder.Services.AddSingleton<IPlaybackClipSource, NullPlaybackClipSource>();
+            builder.Services.AddSingleton<IPlaybackClipSource, GrpcPlaybackClipSource>();
             builder.Services.AddSingleton<ICameraCatalog, CameraCatalog>();
             builder.Services.AddSingleton<ConnectionMonitor>();
             builder.Services.AddSingleton<IConnectionMonitor>(sp => sp.GetRequiredService<ConnectionMonitor>());

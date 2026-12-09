@@ -84,7 +84,7 @@ public class AiEventSchemaTests
         // vms.proto is the exact drift this card exists to prevent.
         var methods = VmsService.Descriptor.Methods.Select(m => m.Name).ToArray();
 
-        Assert.Equal(["StreamEvents", "GetConfig"], methods);
+        Assert.Equal(["StreamEvents", "GetConfig", "ListSegments"], methods);
         Assert.Equal(["ListCameras", "AddCamera", "RemoveCamera"], CameraService.Descriptor.Methods.Select(m => m.Name).ToArray());
     }
 
