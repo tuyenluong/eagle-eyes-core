@@ -286,7 +286,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                     var dataEnd = await ScanAsync(exitedAt, CancellationToken.None).ConfigureAwait(false);
                     SetStarted(null);
                     outageStart = dataEnd ?? exitedAt;
-                    outageReason = GapReason.ProcessExited;
+                    outageReason = Classify(exit);
                     outageDetail = Describe(exit);
                     SetFailure(outageDetail);
                     delay = _backoff.NextDelay(exitedAt - child.StartedUtc);
@@ -550,6 +550,27 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         _logger.LogWarning(
             "Recording gap opened for camera {Camera}: reason {Reason}, gap started {GapStart}, exit code {ExitCode}, detail {Detail}; restarting in {Delay}",
             Camera, reason, gapStart, exitCode, detail, retryIn);
+
+    // The stderr texts below were produced with FFmpeg 8.1.2 against an unreachable RTSP URL:
+    // "Connection refused", "Operation timed out" and "Failed to resolve hostname".
+    private static readonly string[] UnreachableMarkers =
+    [
+        "Connection refused",
+        "timed out",
+        "Failed to resolve hostname",
+        "No route to host",
+        "Network is unreachable",
+    ];
+
+    /// <summary>
+    /// ProcessExited unless the last stderr line says the source could not be reached, which is
+    /// CameraUnreachable. A process that was killed writes no such line.
+    /// </summary>
+    internal static GapReason Classify(RecordingProcessExit exit) =>
+        exit.LastErrorLine is { } line
+        && UnreachableMarkers.Any(m => line.Contains(m, StringComparison.OrdinalIgnoreCase))
+            ? GapReason.CameraUnreachable
+            : GapReason.ProcessExited;
 
     private static string Describe(RecordingProcessExit exit) =>
         exit.LastErrorLine is { } line ? $"exit code {exit.ExitCode}: {line}" : $"exit code {exit.ExitCode}";

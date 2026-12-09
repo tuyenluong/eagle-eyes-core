@@ -128,6 +128,7 @@ public sealed class FfmpegRecorder : IRecorder, IRecordingDiagnostics, IAsyncDis
             new FfmpegRecordingOptions(camera, _options.SourceUrl(info.StreamPath), _options.OutputRoot)
             {
                 SegmentLength = _options.SegmentLength,
+                RtspTimeout = TimeSpan.FromSeconds(_options.RtspTimeoutSeconds),
             });
 
         lock (_gate)

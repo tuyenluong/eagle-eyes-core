@@ -28,6 +28,12 @@ public sealed record FfmpegRecordingOptions(CameraId Camera, string RtspUrl, str
     /// 188-byte packet, while an mp4 cut off before its trailer has no index and cannot be read at all.
     /// </summary>
     public SegmentContainer Container { get; init; } = SegmentContainer.MpegTs;
+
+    /// <summary>
+    /// How long a socket read or connect may block before FFmpeg gives up and exits. Without it a
+    /// source that goes silent can leave FFmpeg hanging with nothing logged. Default 10 s.
+    /// </summary>
+    public TimeSpan RtspTimeout { get; init; } = TimeSpan.FromSeconds(10);
 }
 
 /// <summary>Builds the FFmpeg argument list that records one camera into fixed-length segment files.</summary>
@@ -84,7 +90,10 @@ public static class FfmpegRecordingArguments
     public static IReadOnlyList<string> InputArguments(FfmpegRecordingOptions options)
     {
         Validate(options);
-        return ["-rtsp_transport", "tcp", "-i", options.RtspUrl];
+        // The RTSP demuxer's -timeout is the socket I/O timeout in microseconds (FFmpeg 8.1.2:
+        // "set timeout (in microseconds) of socket I/O operations"); -stimeout is not listed.
+        var micros = options.RtspTimeout.Ticks / (TimeSpan.TicksPerMillisecond / 1000);
+        return ["-rtsp_transport", "tcp", "-timeout", micros.ToString(CultureInfo.InvariantCulture), "-i", options.RtspUrl];
     }
 
     /// <summary>The output part: stream copy into the segment muxer, ending in the file name pattern.</summary>
@@ -177,6 +186,11 @@ public static class FfmpegRecordingArguments
             throw new ArgumentException(
                 $"The segment length {length} must be a positive whole number of seconds and a multiple of the {KeyframeInterval.TotalSeconds} s keyframe interval.",
                 nameof(options));
+        }
+
+        if (options.RtspTimeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentException("The RTSP timeout must be positive.", nameof(options));
         }
 
         _ = FormatName(options.Container);

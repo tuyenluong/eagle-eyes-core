@@ -74,7 +74,7 @@ public sealed class CameraRecordingSupervisorTests
 
         var first = await _launcher.NextAsync();
         _clock.Advance(TimeSpan.FromSeconds(30));
-        first.Exit(183, "Connection refused");
+        first.Exit(183, "Segment write failed");
         var second = await _launcher.NextAsync();
 
         await supervisor.StopAsync();
@@ -85,7 +85,7 @@ public sealed class CameraRecordingSupervisorTests
         Assert.Equal(T0.AddSeconds(31), gap.End);
         Assert.Equal(second.StartedUtc, gap.End);
         Assert.Equal(GapReason.ProcessExited, gap.Reason);
-        Assert.Equal("exit code 183: Connection refused", gap.Detail);
+        Assert.Equal("exit code 183: Segment write failed", gap.Detail);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class CameraRecordingSupervisorTests
         _clock.Advance(TimeSpan.FromSeconds(30));
         var exitAt = _clock.GetUtcNow();
         _launcher.FailNextStarts(2);
-        first.Exit(183, "Connection refused");
+        first.Exit(183, "Segment write failed");
         await _launcher.NextAsync();
         await supervisor.StopAsync();
 
@@ -125,8 +125,34 @@ public sealed class CameraRecordingSupervisorTests
         Assert.Equal(GapReason.ProcessExited, line.Properties["Reason"]);
         Assert.Equal(exitAt, line.Properties["GapStart"]);
         Assert.Equal(183, line.Properties["ExitCode"]);
-        Assert.Contains("Connection refused", (string)line.Properties["Detail"]!);
+        Assert.Contains("Segment write failed", (string)line.Properties["Detail"]!);
     }
+
+    [Theory]
+    [InlineData("Error opening input files: Connection refused")]
+    [InlineData("Error opening input files: Operation timed out")]
+    [InlineData("Failed to resolve hostname cam.invalid: nodename nor servname provided, or not known")]
+    public async Task An_exit_whose_last_line_says_the_source_is_unreachable_is_logged_as_camera_unreachable(string stderr)
+    {
+        await using var supervisor = Create();
+        supervisor.Start();
+
+        var first = await _launcher.NextAsync();
+        _launcher.FailNextStarts(2);
+        first.Exit(195, stderr);
+        await _launcher.NextAsync();
+        await supervisor.StopAsync();
+
+        var line = Assert.Single(_log.Entries, e => e.Level == LogLevel.Warning && e.Properties.ContainsKey("GapStart"));
+        Assert.Equal(GapReason.CameraUnreachable, line.Properties["Reason"]);
+        Assert.Contains(stderr, (string)line.Properties["Detail"]!);
+    }
+
+    [Theory]
+    [InlineData(137, null)]
+    [InlineData(1, "Conversion failed!")]
+    public void An_exit_with_no_unreachable_line_stays_process_exited(int code, string? stderr) =>
+        Assert.Equal(GapReason.ProcessExited, CameraRecordingSupervisor.Classify(new RecordingProcessExit(code, stderr)));
 
     [Fact]
     public async Task A_start_failure_writes_one_structured_gap_warning_for_the_whole_outage()

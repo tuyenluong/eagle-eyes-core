@@ -46,6 +46,12 @@ public sealed class RecordingOptions
     /// </summary>
     public string MediaServerRtspBaseUrl { get; set; } = "rtsp://127.0.0.1:8554/";
 
+    /// <summary>
+    /// The RTSP socket I/O timeout in seconds. FFmpeg exits when the source is silent this long, so the
+    /// outage is logged and the recorder restarts it. Must be positive.
+    /// </summary>
+    public int RtspTimeoutSeconds { get; set; } = 10;
+
     /// <summary>The segment length as a time span.</summary>
     public TimeSpan SegmentLength => TimeSpan.FromSeconds(SegmentSeconds);
 
@@ -92,6 +98,11 @@ public sealed class RecordingOptionsValidator : IValidateOptions<RecordingOption
         {
             problems.Add(
                 $"{RecordingOptions.SectionName}:SegmentSeconds is {options.SegmentSeconds}; it must be a positive multiple of the {keyframeSeconds} s keyframe interval.");
+        }
+
+        if (options.RtspTimeoutSeconds <= 0)
+        {
+            problems.Add($"{RecordingOptions.SectionName}:RtspTimeoutSeconds is {options.RtspTimeoutSeconds}; it must be positive.");
         }
 
         if (!Uri.TryCreate(options.MediaServerRtspBaseUrl, UriKind.Absolute, out var uri)

@@ -22,7 +22,7 @@ public sealed class FfmpegRecordingArgumentsTests
         string[] expected =
         [
             "-hide_banner", "-nostdin", "-loglevel", "error",
-            "-rtsp_transport", "tcp", "-i", "rtsp://10.0.0.5:554/stream1",
+            "-rtsp_transport", "tcp", "-timeout", "10000000", "-i", "rtsp://10.0.0.5:554/stream1",
             "-map", "0:v:0",
             "-c", "copy",
             "-f", "segment",
@@ -101,7 +101,25 @@ public sealed class FfmpegRecordingArgumentsTests
         Assert.Equal(
             ["-hide_banner", "-nostdin", "-loglevel", "error", .. fileInput, .. FfmpegRecordingArguments.OutputArguments(options)],
             args);
-        Assert.Equal(["-rtsp_transport", "tcp", "-i", options.RtspUrl], FfmpegRecordingArguments.InputArguments(options));
+        Assert.Equal(["-rtsp_transport", "tcp", "-timeout", "10000000", "-i", options.RtspUrl], FfmpegRecordingArguments.InputArguments(options));
+    }
+
+    [Fact]
+    public void The_rtsp_timeout_is_passed_to_ffmpeg_in_microseconds()
+    {
+        var options = Typical() with { RtspTimeout = TimeSpan.FromMilliseconds(2500) };
+
+        Assert.Equal(
+            ["-rtsp_transport", "tcp", "-timeout", "2500000", "-i", options.RtspUrl],
+            FfmpegRecordingArguments.InputArguments(options));
+    }
+
+    [Fact]
+    public void A_zero_rtsp_timeout_is_refused()
+    {
+        var options = Typical() with { RtspTimeout = TimeSpan.Zero };
+
+        Assert.Throws<ArgumentException>(() => FfmpegRecordingArguments.Build(options));
     }
 
     [Fact]

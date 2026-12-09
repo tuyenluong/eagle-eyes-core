@@ -45,8 +45,9 @@ Windows. Whether recording survives log-off and reboot is not yet proven.
 ### Where things are
 
 - Logs: `logs/eagleeyes-<date>.log` in the working directory (the install folder as a service), compact JSON.
-  Search for `Recording gap opened`: one warning per outage with `Camera`, `Reason` (`ProcessExited` or
-  `StartFailed`), `GapStart`, `ExitCode` and `Detail`. Gaps are also stored in the database.
+  Search for `Recording gap opened`: one warning per outage with `Camera`, `Reason` (`CameraUnreachable`: FFmpeg's last
+  stderr line says the source refused, timed out or could not be resolved; `ProcessExited`: FFmpeg ended
+  any other way, such as being killed; `StartFailed`: FFmpeg could not be started), `GapStart`, `ExitCode` and `Detail`. Gaps are also stored in the database.
 - Footage: `Recording:OutputRoot` (must be an absolute path), one sub-folder per camera id. Recording only
   runs with `Recording:Enabled` true, and needs `Recording:FfmpegPath` (default `ffmpeg` on PATH) and
   MediaMTX serving the camera path (`Recording:MediaServerRtspBaseUrl`). Segments are `Recording:SegmentSeconds` long.
