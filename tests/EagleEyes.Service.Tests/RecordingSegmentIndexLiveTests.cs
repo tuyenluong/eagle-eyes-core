@@ -165,11 +165,16 @@ public sealed class RecordingSegmentIndexLiveTests
                     Assert.True(frames > 0, $"segment {i} has {frames} frames");
                     Assert.InRange((double)frames!.Value, expected * 0.75, expected * 1.25);
                 }
+
+                // A killed ffmpeg writes nothing of its newest file until its 32 KiB output buffer fills, so
+                // that file is either empty (no row) or holds complete packets: every row has a count.
+                Assert.All(all, r => Assert.NotNull(r.FrameCount));
             }
 
             Console.WriteLine("SEGINDEX rows=" + all.Count + " durations=" +
                 string.Join(",", all.Select(r => (r.EndedAt!.Value - r.StartedAt).TotalSeconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))) +
-                " frames=" + string.Join(",", all.Select(r => r.FrameCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")));
+                " frames=" + string.Join(",", all.Select(r => r.FrameCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")) +
+                " sizes=" + string.Join(",", onDisk.Select(f => new FileInfo(f).Length.ToString(System.Globalization.CultureInfo.InvariantCulture))));
         }
         finally
         {

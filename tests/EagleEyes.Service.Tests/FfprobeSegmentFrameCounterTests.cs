@@ -84,6 +84,43 @@ public sealed class FfprobeSegmentFrameCounterTests
         }
     }
 
+    // ffprobe on a cut-off segment whose last H.264 packet is incomplete: exit 0, both lines agree,
+    // decoder errors on stderr. The count stands.
+    [Fact]
+    public async Task Decoder_errors_on_stderr_do_not_spoil_a_count()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        Assert.Equal(1L, await CountWithFakeProbeAsync(
+            "#!/bin/sh\nprintf '1\\n\\n1\\n'\necho '[h264 @ 0x1] Invalid level prefix' >&2\necho '[h264 @ 0x1] error while decoding MB 5 0' >&2\nexit 0\n"));
+    }
+
+    // ffprobe on a segment that holds only the PAT/PMT or a part of the first packet: exit 1, no stdout.
+    // The file holds no complete video packet, so there is no count.
+    [Fact]
+    public async Task A_probe_that_exits_non_zero_without_output_gives_null()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        Assert.Null(await CountWithFakeProbeAsync(
+            "#!/bin/sh\necho 'seg.ts: Invalid data found when processing input' >&2\nexit 1\n"));
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static async Task<long?> CountWithFakeProbeAsync(string script)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "eagleeyes-fakeprobe-" + Guid.NewGuid().ToString("N") + ".sh");
+        await File.WriteAllTextAsync(path, script, TestContext.Current.CancellationToken);
+        try
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var counter = new FfprobeSegmentFrameCounter(path, TimeSpan.FromSeconds(5), NullLogger<FfprobeSegmentFrameCounter>.Instance);
+            return await counter.CountFramesAsync("/no/such/file.ts", TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static string? FindOnPath(string name) =>
         (Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
