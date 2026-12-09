@@ -7,8 +7,12 @@ namespace EagleEyes.Service.Cameras;
 /// Cameras in the cameras and camera_streams tables. Id maps to camera_id, DisplayName to name, StreamPath to
 /// cameras.stream_path, SourceUrl to the rtsp_url of the Main stream row. Removed cameras are not listed.
 /// </summary>
-public sealed class DatabaseCameraSource(DbContextOptions<EagleEyesDbContext> options) : ICameraSource, ICameraStore
+public sealed class DatabaseCameraSource(DbContextOptions<EagleEyesDbContext> options, ILogger<DatabaseCameraSource>? logger = null)
+    : ICameraSource, ICameraStore, ICameraChangeNotifier
 {
+    /// <inheritdoc />
+    public event EventHandler? Changed;
+
     /// <summary>Site that owns cameras added over gRPC; the schema requires a site and there is no site API yet.</summary>
     public const string DefaultSiteId = "default";
 
@@ -69,6 +73,7 @@ public sealed class DatabaseCameraSource(DbContextOptions<EagleEyesDbContext> op
             return CameraWriteResult.Duplicate;
         }
 
+        RaiseChanged();
         return CameraWriteResult.Ok;
     }
 
@@ -96,6 +101,26 @@ public sealed class DatabaseCameraSource(DbContextOptions<EagleEyesDbContext> op
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        RaiseChanged();
         return CameraWriteResult.Ok;
+    }
+
+    // Raised only after the commit, so a listener that re-reads the list sees the change. A failing listener
+    // must not turn a committed write into an error for the caller.
+    private void RaiseChanged()
+    {
+        var handlers = Changed;
+        if (handlers is null) return;
+        foreach (var handler in handlers.GetInvocationList().Cast<EventHandler>())
+        {
+            try
+            {
+                handler(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogError(ex, "A camera change listener failed");
+            }
+        }
     }
 }

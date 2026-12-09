@@ -73,12 +73,25 @@ public sealed class PathReconciler(
     }
 }
 
-/// <summary>Runs <see cref="PathReconciler"/> at startup and then periodically, so a MediaMTX restart or a late start heals itself.</summary>
+/// <summary>
+/// Runs <see cref="PathReconciler"/> at startup and then periodically, so a MediaMTX restart or a late start heals
+/// itself. With a camera source that signals changes, a committed add or remove also runs a pass at once instead
+/// of waiting for the next tick. Passes run one at a time on this loop; signals during a pass collapse into one.
+/// </summary>
 public sealed class MediaServerReconcileService(
     PathReconciler reconciler,
     Microsoft.Extensions.Options.IOptions<MediaServerOptions> options,
-    ILogger<MediaServerReconcileService> logger) : BackgroundService
+    ILogger<MediaServerReconcileService> logger,
+    ICameraChangeNotifier? changes = null) : BackgroundService
 {
+    // Capacity one and drop-on-full: a pending signal already means "reconcile once more".
+    private readonly System.Threading.Channels.Channel<bool> _changed = System.Threading.Channels.Channel.CreateBounded<bool>(
+        new System.Threading.Channels.BoundedChannelOptions(1) { FullMode = System.Threading.Channels.BoundedChannelFullMode.DropWrite });
+    private int _passes;
+
+    /// <summary>Number of reconcile passes attempted. For tests.</summary>
+    internal int Passes => Volatile.Read(ref _passes);
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -87,24 +100,55 @@ public sealed class MediaServerReconcileService(
             logger.LogInformation("MediaServer reconcile loop is disabled.");
             return;
         }
-        using var timer = new PeriodicTimer(options.Value.ReconcileInterval);
-        do
+        if (changes is not null) changes.Changed += OnCamerasChanged;
+        try
         {
-            try
+            Task<bool>? signal = null;
+            while (true)
             {
-                await reconciler.ReconcileAsync(stoppingToken);
-            }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-            {
-                logger.LogWarning("MediaMTX reconcile failed, will retry in {Interval}: {Message}", options.Value.ReconcileInterval, ex.Message);
+                try
+                {
+                    await reconciler.ReconcileAsync(stoppingToken);
+                }
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    logger.LogWarning("MediaMTX reconcile failed, will retry in {Interval}: {Message}", options.Value.ReconcileInterval, ex.Message);
+                }
+                Interlocked.Increment(ref _passes);
+
+                // Reused across ticks: a wait on the channel stays pending until a change arrives.
+                signal ??= _changed.Reader.WaitToReadAsync(stoppingToken).AsTask();
+                var woke = await WaitAsync(signal, stoppingToken);
+                if (woke is null) return;
+                if (woke == WakeReason.Signal)
+                {
+                    _changed.Reader.TryRead(out _);
+                    signal = null;
+                }
             }
         }
-        while (await WaitAsync(timer, stoppingToken));
+        finally
+        {
+            if (changes is not null) changes.Changed -= OnCamerasChanged;
+        }
     }
 
-    private static async Task<bool> WaitAsync(PeriodicTimer timer, CancellationToken token)
+    private enum WakeReason { Tick, Signal }
+
+    private void OnCamerasChanged(object? sender, EventArgs e) => _changed.Writer.TryWrite(true);
+
+    private async Task<WakeReason?> WaitAsync(Task<bool> signal, CancellationToken token)
     {
-        try { return await timer.WaitForNextTickAsync(token); }
-        catch (OperationCanceledException) { return false; }
+        try
+        {
+            var tick = Task.Delay(options.Value.ReconcileInterval, token);
+            var first = await Task.WhenAny(tick, signal);
+            await first; // surfaces cancellation
+            return first == signal ? WakeReason.Signal : WakeReason.Tick;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
     }
 }

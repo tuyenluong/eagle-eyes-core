@@ -42,7 +42,8 @@ public static class RecordingRegistration
             configuration.GetSection(RecordingOptions.SectionName).GetValue<bool>(nameof(RecordingOptions.Enabled)),
             sp.GetRequiredService<IRecorder>,
             sp.GetRequiredService<ICameraSource>(),
-            sp.GetRequiredService<ILogger<RecordingHostedService>>()));
+            sp.GetRequiredService<ILogger<RecordingHostedService>>(),
+            sp.GetService<ICameraChangeNotifier>()));
         return services;
     }
 }

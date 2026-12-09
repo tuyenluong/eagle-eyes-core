@@ -42,3 +42,17 @@ public interface ICameraStore
     /// </summary>
     Task<CameraWriteResult> RemoveAsync(string id, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Raised by a camera source whose list can change while the service runs, after the change is committed.
+/// Only the database-backed source implements it; the configuration source never changes at run time.
+/// </summary>
+/// <remarks>
+/// The event carries no payload: a listener re-reads <see cref="ICameraSource.ListAsync"/> and diffs, so a
+/// missed or coalesced signal still converges. Handlers run on the writer's thread and must not block or throw.
+/// </remarks>
+public interface ICameraChangeNotifier
+{
+    /// <summary>Raised after a committed add or remove.</summary>
+    event EventHandler? Changed;
+}

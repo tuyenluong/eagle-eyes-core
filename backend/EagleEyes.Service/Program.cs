@@ -37,6 +37,8 @@ namespace EagleEyes.Service
                 builder.Services.AddSingleton<DatabaseCameraSource>();
                 builder.Services.AddSingleton<ICameraSource>(sp => sp.GetRequiredService<DatabaseCameraSource>());
                 builder.Services.AddSingleton<ICameraStore>(sp => sp.GetRequiredService<DatabaseCameraSource>());
+                // The recorder and the MediaMTX path control follow adds and removes through this signal.
+                builder.Services.AddSingleton<ICameraChangeNotifier>(sp => sp.GetRequiredService<DatabaseCameraSource>());
             }
             else
             {
