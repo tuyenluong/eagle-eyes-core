@@ -10,7 +10,9 @@
       "tests\\EagleEyes.Core.Tests\\EagleEyes.Core.Tests.csproj",
       "tests\\EagleEyes.Service.Tests\\EagleEyes.Service.Tests.csproj",
       "tests\\EagleEyes.Data.Tests\\EagleEyes.Data.Tests.csproj",
-      "tests\\EagleEyes.FakeAiPublisher.Tests\\EagleEyes.FakeAiPublisher.Tests.csproj"
+      "tests\\EagleEyes.FakeAiPublisher.Tests\\EagleEyes.FakeAiPublisher.Tests.csproj",
+      "client\\EagleEyes.Client.Core\\EagleEyes.Client.Core.csproj",
+      "tests\\EagleEyes.Client.Core.Tests\\EagleEyes.Client.Core.Tests.csproj"
     ]
   }
 }

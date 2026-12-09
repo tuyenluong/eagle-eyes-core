@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Client logic that must be testable on a non-Windows host. This library may not reference
+       WPF, Windows-only APIs or any decoder package; the WPF client references it, never the reverse. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>EagleEyes.Client.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

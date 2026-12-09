@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\backend\EagleEyes.Core\EagleEyes.Core.csproj" />
     <ProjectReference Include="..\..\backend\EagleEyes.Contracts\EagleEyes.Contracts.csproj" />
+    <ProjectReference Include="..\EagleEyes.Client.Core\EagleEyes.Client.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
