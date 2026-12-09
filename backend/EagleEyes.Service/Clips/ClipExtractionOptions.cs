@@ -73,6 +73,7 @@ public static class ClipExtractionRegistration
         services.TryAddSingleton<Core.IObjectStore>(sp =>
             new FilesystemObjectStore(sp.GetRequiredService<IOptions<ClipExtractionOptions>>().Value.StoreRoot));
         services.TryAddSingleton<IClipEventStore, DbClipEventStore>();
+        services.TryAddSingleton<ClipArtefactResolver>();
         services.TryAddSingleton<IClipMaker>(sp => new FfmpegClipMaker(
             new FfmpegClipCutter(configuration["Recording:FfmpegPath"] ?? "ffmpeg")));
         services.TryAddSingleton(sp => new ClipExtractionQueue(
