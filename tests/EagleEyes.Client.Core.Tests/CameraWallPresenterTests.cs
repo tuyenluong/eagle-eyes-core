@@ -114,4 +114,51 @@ public sealed class CameraWallPresenterTests : IDisposable
         Assert.Equal(1, _presenter.PageIndex);
         Assert.Equal(2, _changes);
     }
+
+    [Fact]
+    public void ToggleEntersFullscreenOnMainStreamAndReleasesOthers()
+    {
+        _presenter.ToggleFullscreen(2);
+
+        Assert.True(_presenter.IsFullscreen);
+        Assert.Equal(2, _presenter.FullscreenSlot);
+        Assert.Equal("cam-3", Assert.Single(_presenter.Slots).CameraId);
+        Assert.Equal(StreamKind.Main, _factory.ForSlot(2).Stream);
+        Assert.Equal(1, _factory.OpenCount);
+        Assert.True(_factory.ForSlot(2).IsOpen);
+    }
+
+    [Fact]
+    public void ToggleWhileFullscreenExitsAndReturnsToSubStreams()
+    {
+        _presenter.ToggleFullscreen(2);
+        _presenter.ToggleFullscreen(0);
+
+        Assert.False(_presenter.IsFullscreen);
+        Assert.Equal(4, _presenter.Slots.Count);
+        Assert.Equal(4, _factory.OpenCount);
+        Assert.All(Enumerable.Range(0, 4), i => Assert.Equal(StreamKind.Sub, _factory.ForSlot(i).Stream));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(4)]
+    public void ToggleOnOutOfRangeSlotIsIgnored(int slot)
+    {
+        _presenter.ToggleFullscreen(slot);
+        Assert.False(_presenter.IsFullscreen);
+    }
+
+    [Fact]
+    public void ToggleOnEmptySlotIsIgnored()
+    {
+        _presenter.NextPage();
+        _changes = 0;
+
+        _presenter.ToggleFullscreen(3);
+
+        Assert.False(_presenter.IsFullscreen);
+        Assert.Equal(4, _presenter.Slots.Count);
+        Assert.Equal(0, _changes);
+    }
 }

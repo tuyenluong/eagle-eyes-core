@@ -51,6 +51,9 @@
 
   <DataTemplate DataType="{x:Type vm:CameraWallViewModel}">
     <DockPanel Margin="12">
+      <DockPanel.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding ExitFullscreenCommand}"/>
+      </DockPanel.InputBindings>
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
         <Button Content="1" Width="40" Command="{Binding SetLayoutCommand}" CommandParameter="1"/>
         <Button Content="4" Width="40" Margin="4,0,0,0" Command="{Binding SetLayoutCommand}" CommandParameter="4"/>
@@ -68,6 +71,9 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Border Margin="2" BorderBrush="Gray" BorderThickness="1" Background="#202020">
+              <Border.InputBindings>
+                <MouseBinding Gesture="LeftDoubleClick" Command="{Binding DataContext.ToggleFullscreenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Slot}"/>
+              </Border.InputBindings>
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Foreground="White" FontSize="16" HorizontalAlignment="Center" Text="{Binding CameraName}"/>
                 <TextBlock Foreground="LightGray" HorizontalAlignment="Center" Text="{Binding StateText}"/>

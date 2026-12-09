@@ -44,9 +44,12 @@ public sealed partial class CameraWallViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string _pageText = "";
     [ObservableProperty] private int _columns = 3;
+    [ObservableProperty] private bool _isFullscreen;
 
     [RelayCommand] private void SetLayout(string tiles) => _presenter.SetLayout(int.Parse(tiles));
     [RelayCommand] private void NextPage() => _presenter.NextPage();
+    [RelayCommand] private void ToggleFullscreen(int slot) => _presenter.ToggleFullscreen(slot);
+    [RelayCommand] private void ExitFullscreen() => _presenter.ExitFullscreen();
     [RelayCommand] private void PreviousPage() => _presenter.PreviousPage();
 
     private void OnStatusChanged(object? sender, PropertyChangedEventArgs e)
@@ -77,7 +80,8 @@ public sealed partial class CameraWallViewModel : ObservableObject, IDisposable
             Tiles[i].CameraName = slots[i].Label;
             Tiles[i].StateText = slots[i].StateText;
         }
-        Columns = _presenter.TileCount switch { 1 => 1, 4 => 2, _ => 3 };
+        IsFullscreen = _presenter.IsFullscreen;
+        Columns = IsFullscreen ? 1 : _presenter.TileCount switch { 1 => 1, 4 => 2, _ => 3 };
         PageText = $"Page {_presenter.PageIndex + 1} / {_presenter.PageCount}";
     }
 

@@ -47,6 +47,7 @@ public sealed class CameraWallPresenter : IDisposable
     public int PageIndex => _pageIndex;
     public int PageCount => _pageCount;
     public int? FullscreenSlot => _fullscreenSlot;
+    public bool IsFullscreen => _fullscreenSlot is not null;
 
     public void SetCameras(IReadOnlyList<WallCamera> cameras)
     {
@@ -64,6 +65,22 @@ public sealed class CameraWallPresenter : IDisposable
     public void EnterFullscreen(int slot) { _wall.EnterFullscreen(slot); Publish(); }
 
     public void ExitFullscreen() { _wall.ExitFullscreen(); Publish(); }
+
+    /// <summary>
+    /// Fullscreen gesture: exits when a slot is fullscreen, otherwise enters on the given slot.
+    /// Ignored for an empty or out-of-range slot.
+    /// </summary>
+    public void ToggleFullscreen(int slot)
+    {
+        if (_wall.FullscreenTile is not null)
+        {
+            ExitFullscreen();
+        }
+        else if (slot >= 0 && slot < _wall.TileCount && _wall.Tiles[slot].CameraId is not null)
+        {
+            EnterFullscreen(slot);
+        }
+    }
 
     /// <summary>Advances stall/timeout/retry rules and publishes if any slot changed.</summary>
     public void Tick() { _wall.Tick(); Publish(); }
