@@ -9,6 +9,12 @@ namespace EagleEyes.Client.Core.Wall;
 /// Fullscreen shows one tile's camera on the main stream and releases every other tile, so only one
 /// stream is decoded while fullscreen. Leaving fullscreen reassigns the current page on the sub stream.
 /// </para>
+/// <para>
+/// Thread-safe: every public member and every decoder callback runs under one re-entrant lock owned by
+/// the wall, so a decoder may raise its events on any thread while the UI thread changes the view.
+/// State changes are raised while that lock is held, so a handler must not block on another thread that
+/// calls into the wall.
+/// </para>
 /// </summary>
 public sealed class CameraWall : IDisposable
 {
@@ -21,10 +27,14 @@ public sealed class CameraWall : IDisposable
     private readonly TimeProvider _time;
     private readonly TileTimings _timings;
     private readonly WallTile?[] _slots = new WallTile?[MaxTiles];
+
+    // Serializes view changes and decoder callbacks. Re-entrant, so a StateChanged handler on the thread
+    // that holds it can change the view again.
+    private readonly Lock _gate = new();
     private IReadOnlyList<string> _cameras = [];
     private bool _disposed;
 
-    // Bumped by every view change. A tile's StateChanged handler can change the view (page, layout,
+    // Read and written only under _gate. Bumped by every view change. A tile's StateChanged handler can change the view (page, layout,
     // fullscreen, dispose) while an outer Apply is still looping; the outer loop then stops, so it does
     // not undo the newer view with its stale page and layout.
     private int _viewVersion;
@@ -46,7 +56,16 @@ public sealed class CameraWall : IDisposable
     public int? FullscreenTile { get; private set; }
 
     /// <summary>Tiles of the current layout, in grid order.</summary>
-    public IReadOnlyList<WallTile> Tiles => Enumerable.Range(0, TileCount).Select(GetSlot).ToArray();
+    public IReadOnlyList<WallTile> Tiles
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return Enumerable.Range(0, TileCount).Select(GetSlot).ToArray();
+            }
+        }
+    }
 
     public static bool IsValidLayout(int tileCount) => AllowedLayouts.Contains(tileCount);
 
@@ -54,94 +73,128 @@ public sealed class CameraWall : IDisposable
     public void SetCameras(IReadOnlyList<string> cameraIds)
     {
         ArgumentNullException.ThrowIfNull(cameraIds);
-        _cameras = cameraIds.ToArray();
-        PageIndex = 0;
-        Apply();
+        lock (_gate)
+        {
+            _cameras = cameraIds.ToArray();
+            PageIndex = 0;
+            Apply();
+        }
     }
 
     /// <summary>Changes the grid to 1, 4 or 9 tiles; any other count throws. Keeps the first visible camera on screen.</summary>
     public void SetLayout(int tileCount)
     {
         ValidateLayout(tileCount);
-        var firstCamera = PageIndex * TileCount;
-        TileCount = tileCount;
-        PageIndex = firstCamera / tileCount;
-        Apply();
+        lock (_gate)
+        {
+            var firstCamera = PageIndex * TileCount;
+            TileCount = tileCount;
+            PageIndex = firstCamera / tileCount;
+            Apply();
+        }
     }
 
     public void GoToPage(int pageIndex)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(pageIndex, PageCount);
-        PageIndex = pageIndex;
-        Apply();
+        lock (_gate)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(pageIndex, PageCount);
+            PageIndex = pageIndex;
+            Apply();
+        }
     }
 
     /// <summary>Next page, wrapping to the first.</summary>
-    public void NextPage() => GoToPage((PageIndex + 1) % PageCount);
+    public void NextPage()
+    {
+        lock (_gate)
+        {
+            GoToPage((PageIndex + 1) % PageCount);
+        }
+    }
 
     /// <summary>Previous page, wrapping to the last.</summary>
-    public void PreviousPage() => GoToPage((PageIndex - 1 + PageCount) % PageCount);
+    public void PreviousPage()
+    {
+        lock (_gate)
+        {
+            GoToPage((PageIndex - 1 + PageCount) % PageCount);
+        }
+    }
 
     /// <summary>Shows the tile's camera on its main stream and releases the other tiles.</summary>
     public void EnterFullscreen(int tileIndex)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tileIndex);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(tileIndex, TileCount);
-        var target = GetSlot(tileIndex);
-        var cameraId = target.CameraId
-            ?? throw new InvalidOperationException($"Tile {tileIndex} has no camera to show fullscreen.");
-
-        FullscreenTile = tileIndex;
-        var version = ++_viewVersion;
-        for (var i = 0; i < TileCount; i++)
+        lock (_gate)
         {
-            if (i != tileIndex)
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(tileIndex, TileCount);
+            var target = GetSlot(tileIndex);
+            var cameraId = target.CameraId
+                ?? throw new InvalidOperationException($"Tile {tileIndex} has no camera to show fullscreen.");
+
+            FullscreenTile = tileIndex;
+            var version = ++_viewVersion;
+            for (var i = 0; i < TileCount; i++)
             {
-                GetSlot(i).Release();
-                if (version != _viewVersion)
+                if (i != tileIndex)
                 {
-                    return;
+                    GetSlot(i).Release();
+                    if (version != _viewVersion)
+                    {
+                        return;
+                    }
                 }
             }
+            target.Show(cameraId, StreamKind.Main);
         }
-        target.Show(cameraId, StreamKind.Main);
     }
 
     /// <summary>Returns to the grid with every tile of the current page on its sub stream.</summary>
     public void ExitFullscreen()
     {
-        if (FullscreenTile is null)
+        lock (_gate)
         {
-            return;
+            if (FullscreenTile is null)
+            {
+                return;
+            }
+            FullscreenTile = null;
+            Apply();
         }
-        FullscreenTile = null;
-        Apply();
     }
 
     /// <summary>Applies stall and connect-timeout rules, and retries failed tiles whose backoff has elapsed.</summary>
     public void Tick()
     {
-        foreach (var slot in _slots)
+        lock (_gate)
         {
-            slot?.Tick();
+            foreach (var slot in _slots)
+            {
+                slot?.Tick();
+            }
         }
     }
 
     public void Dispose()
     {
-        if (_disposed)
+        lock (_gate)
         {
-            return;
-        }
-        _disposed = true;
-        _viewVersion++;
-        foreach (var slot in _slots)
-        {
-            slot?.Dispose();
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            _viewVersion++;
+            foreach (var slot in _slots)
+            {
+                slot?.Dispose();
+            }
         }
     }
 
+    // Callers hold _gate.
     private void Apply()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -167,7 +220,7 @@ public sealed class CameraWall : IDisposable
     }
 
     private WallTile GetSlot(int index) =>
-        _slots[index] ??= new WallTile(index, _factory.Create(index), new TileStateMachine(_time, _timings));
+        _slots[index] ??= new WallTile(index, _factory.Create(index), new TileStateMachine(_time, _timings), _gate);
 
     private static void ValidateLayout(int tileCount)
     {

@@ -3,6 +3,11 @@ namespace EagleEyes.Client.Core.Wall;
 /// <summary>
 /// Decoder seam for one tile. The decoder technology is not chosen; an implementation is reused
 /// across cameras: <see cref="Open"/> on a new camera replaces the previous stream without a new instance.
+/// <para>
+/// Events may be raised on any thread. The wall calls <see cref="Open"/>, <see cref="Close"/> and
+/// <see cref="IDisposable.Dispose"/> while holding the lock its event handlers wait on, so those methods must not
+/// block until an in-flight event handler returns; that would deadlock.
+/// </para>
 /// </summary>
 public interface ITileDecoder : IDisposable
 {

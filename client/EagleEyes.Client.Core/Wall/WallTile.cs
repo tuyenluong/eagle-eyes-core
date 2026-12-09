@@ -1,17 +1,22 @@
 namespace EagleEyes.Client.Core.Wall;
 
-/// <summary>One slot of the wall: a reusable decoder and the state machine that tracks it.</summary>
+/// <summary>
+/// One slot of the wall: a reusable decoder and the state machine that tracks it. Decoder callbacks take the
+/// wall's lock, so they never interleave with a view change made on another thread.
+/// </summary>
 public sealed class WallTile : IDisposable
 {
     private readonly ITileDecoder _decoder;
+    private readonly Lock _gate;
     private long _lastToken;
 
     // Token of the open whose callbacks count; 0 (never issued) when nothing is open.
     private long _currentToken;
     private bool _disposed;
 
-    internal WallTile(int index, ITileDecoder decoder, TileStateMachine machine)
+    internal WallTile(int index, ITileDecoder decoder, TileStateMachine machine, Lock gate)
     {
+        _gate = gate;
         Index = index;
         _decoder = decoder;
         Machine = machine;
@@ -77,6 +82,14 @@ public sealed class WallTile : IDisposable
 
     public void Dispose()
     {
+        lock (_gate)
+        {
+            DisposeLocked();
+        }
+    }
+
+    private void DisposeLocked()
+    {
         _disposed = true;
         _decoder.FrameDecoded -= OnFrameDecoded;
         _decoder.Failed -= OnDecoderFailed;
@@ -102,17 +115,23 @@ public sealed class WallTile : IDisposable
 
     private void OnFrameDecoded(object? sender, TileFrameEventArgs e)
     {
-        if (IsCurrent(e.OpenToken))
+        lock (_gate)
         {
-            Machine.OnFrame();
+            if (IsCurrent(e.OpenToken))
+            {
+                Machine.OnFrame();
+            }
         }
     }
 
     private void OnDecoderFailed(object? sender, TileDecoderErrorEventArgs e)
     {
-        if (IsCurrent(e.OpenToken))
+        lock (_gate)
         {
-            Machine.OnError(e.Reason);
+            if (IsCurrent(e.OpenToken))
+            {
+                Machine.OnError(e.Reason);
+            }
         }
     }
 
