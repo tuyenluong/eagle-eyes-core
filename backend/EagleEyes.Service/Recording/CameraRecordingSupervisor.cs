@@ -243,14 +243,16 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Could not start the recording process for camera {Camera}", Camera);
+                var startRetry = _backoff.NextDelay(TimeSpan.Zero);
                 SetFailure($"start failed: {ex.Message}");
                 if (outageStart is null)
                 {
                     outageStart = _time.GetUtcNow();
                     outageReason = GapReason.StartFailed;
                     outageDetail = $"start failed: {ex.Message}";
+                    LogGapOpened(outageStart.Value, outageReason, null, outageDetail, startRetry);
                 }
-                if (!await WaitAsync(_backoff.NextDelay(TimeSpan.Zero), stopping).ConfigureAwait(false)) return;
+                if (!await WaitAsync(startRetry, stopping).ConfigureAwait(false)) return;
                 continue;
             }
 
@@ -288,9 +290,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                     outageDetail = Describe(exit);
                     SetFailure(outageDetail);
                     delay = _backoff.NextDelay(exitedAt - child.StartedUtc);
-                    _logger.LogWarning(
-                        "Recording process for camera {Camera} exited ({Detail}); restarting in {Delay}",
-                        Camera, outageDetail, delay);
+                    LogGapOpened(outageStart.Value, outageReason, exit.ExitCode, outageDetail, delay);
                 }
                 catch (OperationCanceledException) when (stopping.IsCancellationRequested)
                 {
@@ -542,6 +542,14 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
 
         return newest;
     }
+
+    // The one warning per gap: written when the gap opens (the first exit or start failure of an
+    // outage), never again for the retries inside the same outage. Structured so the log can be
+    // searched by Camera, Reason and GapStart.
+    private void LogGapOpened(DateTimeOffset gapStart, GapReason reason, int? exitCode, string? detail, TimeSpan retryIn) =>
+        _logger.LogWarning(
+            "Recording gap opened for camera {Camera}: reason {Reason}, gap started {GapStart}, exit code {ExitCode}, detail {Detail}; restarting in {Delay}",
+            Camera, reason, gapStart, exitCode, detail, retryIn);
 
     private static string Describe(RecordingProcessExit exit) =>
         exit.LastErrorLine is { } line ? $"exit code {exit.ExitCode}: {line}" : $"exit code {exit.ExitCode}";

@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using EagleEyes.Core;
 using EagleEyes.Data;
 using EagleEyes.Service.Recording;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EagleEyes.Service.Tests;
@@ -19,9 +20,11 @@ public sealed class CameraRecordingSupervisorTests
 
     public CameraRecordingSupervisorTests() => _launcher = new FakeLauncher(_clock);
 
+    private readonly CapturingLogger _log = new();
+
     private CameraRecordingSupervisor Create(Func<TimeSpan, CancellationToken, Task>? delay = null) =>
         new(Cam, _launcher, "ffmpeg", ["-nostdin"], RestartBackoff.CreateDefault(), _gaps,
-            NullLogger<CameraRecordingSupervisor>.Instance, _clock,
+            _log, _clock,
             delay ?? ((d, _) =>
             {
                 lock (_delays) _delays.Add(d);
@@ -100,6 +103,45 @@ public sealed class CameraRecordingSupervisorTests
         Assert.Contains("ffmpeg not found", gap.Detail);
         Assert.Equal(T0, gap.Start);
         Assert.Equal(child.StartedUtc, gap.End);
+    }
+
+    [Fact]
+    public async Task An_ffmpeg_exit_writes_one_structured_gap_warning()
+    {
+        await using var supervisor = Create();
+        supervisor.Start();
+
+        var first = await _launcher.NextAsync();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        var exitAt = _clock.GetUtcNow();
+        _launcher.FailNextStarts(2);
+        first.Exit(183, "Connection refused");
+        await _launcher.NextAsync();
+        await supervisor.StopAsync();
+
+        var line = Assert.Single(_log.Entries, e => e.Level == LogLevel.Warning && e.Properties.ContainsKey("GapStart"));
+        Assert.Contains("{Camera}", line.Template);
+        Assert.Equal(Cam, line.Properties["Camera"]);
+        Assert.Equal(GapReason.ProcessExited, line.Properties["Reason"]);
+        Assert.Equal(exitAt, line.Properties["GapStart"]);
+        Assert.Equal(183, line.Properties["ExitCode"]);
+        Assert.Contains("Connection refused", (string)line.Properties["Detail"]!);
+    }
+
+    [Fact]
+    public async Task A_start_failure_writes_one_structured_gap_warning_for_the_whole_outage()
+    {
+        _launcher.FailNextStarts(3);
+        await using var supervisor = Create();
+        supervisor.Start();
+
+        await _launcher.NextAsync();
+        await supervisor.StopAsync();
+
+        var line = Assert.Single(_log.Entries, e => e.Level == LogLevel.Warning && e.Properties.ContainsKey("GapStart"));
+        Assert.Equal(GapReason.StartFailed, line.Properties["Reason"]);
+        Assert.Equal(T0, line.Properties["GapStart"]);
+        Assert.Null(line.Properties["ExitCode"]);
     }
 
     [Fact]
@@ -759,6 +801,30 @@ public sealed class CameraRecordingSupervisorTests
         Assert.Contains(new ClosedSegment(older, T0, T0.AddSeconds(2)), rig.Writer.Written);
         Assert.Contains(new ClosedSegment(middle, T0.AddSeconds(2), T0.AddSeconds(4)), rig.Writer.Written);
         Assert.Empty(_gaps.Recorded);
+    }
+
+    private sealed record LogEntry(LogLevel Level, string Template, IReadOnlyDictionary<string, object?> Properties);
+
+    private sealed class CapturingLogger : ILogger<CameraRecordingSupervisor>
+    {
+        private readonly List<LogEntry> _entries = [];
+
+        public IReadOnlyList<LogEntry> Entries
+        {
+            get { lock (_entries) return [.. _entries]; }
+        }
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var props = (state as IEnumerable<KeyValuePair<string, object?>>)?.ToDictionary(p => p.Key, p => p.Value)
+                ?? new Dictionary<string, object?>();
+            var template = props.TryGetValue("{OriginalFormat}", out var t) ? (string)t! : formatter(state, exception);
+            lock (_entries) _entries.Add(new LogEntry(logLevel, template, props));
+        }
     }
 
     private sealed class ManualClock(DateTimeOffset start) : TimeProvider

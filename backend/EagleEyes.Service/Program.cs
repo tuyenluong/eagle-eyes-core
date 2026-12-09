@@ -30,7 +30,15 @@ namespace EagleEyes.Service
         /// </param>
         public static WebApplication Build(string[] args, Action<IServiceCollection>? configureServices = null, bool useSerilog = false)
         {
-            var builder = WebApplication.CreateBuilder(args);
+            // A Windows service starts in System32. Anchor the content root, appsettings.json and every
+            // relative path (logs/, vms.db) to the install folder instead. Console runs are unchanged.
+            var asService = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService();
+            if (asService) Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                Args = args,
+                ContentRootPath = asService ? AppContext.BaseDirectory : null,
+            });
 
             if (useSerilog)
             {
