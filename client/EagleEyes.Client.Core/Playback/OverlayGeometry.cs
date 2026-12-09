@@ -28,6 +28,12 @@ public enum VideoStretch
 
     /// <summary>Stretch the picture to the whole control, distorting the aspect ratio.</summary>
     Fill,
+
+    /// <summary>
+    /// Keep the aspect ratio and scale until the picture covers the whole control; the overflow is
+    /// cropped equally on both sides. There are no bars, so every control point is on the picture.
+    /// </summary>
+    UniformToFill,
 }
 
 /// <summary>
@@ -64,7 +70,11 @@ public readonly record struct OverlayViewport(
 /// </summary>
 public static class OverlayGeometry
 {
-    /// <summary>The rectangle, in DIPs, that the video picture occupies inside the control.</summary>
+    /// <summary>
+    /// The rectangle, in DIPs, that the video picture occupies in control space. For
+    /// <see cref="VideoStretch.UniformToFill"/> it is larger than the control and has a negative
+    /// origin on the cropped axis; use <see cref="VisibleRect"/> for the part that can be drawn.
+    /// </summary>
     public static OverlayRect? VideoContentRect(OverlayViewport viewport)
     {
         if (!viewport.IsUsable)
@@ -80,6 +90,20 @@ public static class OverlayGeometry
         var videoAspect = viewport.VideoPixelWidth / (double)viewport.VideoPixelHeight;
         var controlAspect = viewport.ControlWidth / viewport.ControlHeight;
 
+        if (viewport.Stretch == VideoStretch.UniformToFill)
+        {
+            if (videoAspect > controlAspect)
+            {
+                // Video is wider than the control: full height, left and right are cropped.
+                var coverWidth = viewport.ControlHeight * videoAspect;
+                return new OverlayRect((viewport.ControlWidth - coverWidth) / 2, 0, coverWidth, viewport.ControlHeight);
+            }
+
+            // Video is narrower or equal: full width, top and bottom are cropped.
+            var coverHeight = viewport.ControlWidth / videoAspect;
+            return new OverlayRect(0, (viewport.ControlHeight - coverHeight) / 2, viewport.ControlWidth, coverHeight);
+        }
+
         if (videoAspect > controlAspect)
         {
             // Video is wider than the control: full width, bars above and below (letterbox).
@@ -90,6 +114,26 @@ public static class OverlayGeometry
         // Video is narrower or equal: full height, bars left and right (pillarbox).
         var width = viewport.ControlHeight * videoAspect;
         return new OverlayRect((viewport.ControlWidth - width) / 2, 0, width, viewport.ControlHeight);
+    }
+
+    /// <summary>
+    /// The part of the picture that is visible inside the control, in DIPs. Equal to
+    /// <see cref="VideoContentRect"/> except for <see cref="VideoStretch.UniformToFill"/>, where the
+    /// cropped overflow is removed.
+    /// </summary>
+    public static OverlayRect? VisibleRect(OverlayViewport viewport)
+    {
+        if (VideoContentRect(viewport) is not { } content)
+        {
+            return null;
+        }
+
+        if (viewport.Stretch != VideoStretch.UniformToFill)
+        {
+            return content;
+        }
+
+        return new OverlayRect(0, 0, viewport.ControlWidth, viewport.ControlHeight);
     }
 
     /// <summary>
@@ -130,6 +174,19 @@ public static class OverlayGeometry
         var right = content.X + (b.Right * content.Width);
         var bottom = content.Y + (b.Bottom * content.Height);
 
+        if (viewport.Stretch == VideoStretch.UniformToFill)
+        {
+            // Clip to the visible control area; a box wholly in the cropped overflow is not drawable.
+            left = Math.Clamp(left, 0, viewport.ControlWidth);
+            right = Math.Clamp(right, 0, viewport.ControlWidth);
+            top = Math.Clamp(top, 0, viewport.ControlHeight);
+            bottom = Math.Clamp(bottom, 0, viewport.ControlHeight);
+            if (right <= left || bottom <= top)
+            {
+                return null;
+            }
+        }
+
         if (snapToDevicePixels)
         {
             left = Snap(left, viewport.DpiScale);
@@ -148,11 +205,19 @@ public static class OverlayGeometry
     /// <summary>
     /// Maps a DIP point in the control to normalised video space. Returns null when the point is in
     /// the letterbox or pillarbox bars or outside the control, so a click there selects nothing.
+    /// With <see cref="VideoStretch.UniformToFill"/> there are no bars: only points outside the control are null.
     /// </summary>
     public static NormalizedPoint? ToNormalized(OverlayPoint controlPoint, OverlayViewport viewport)
     {
         if (VideoContentRect(viewport) is not { } content ||
             !double.IsFinite(controlPoint.X) || !double.IsFinite(controlPoint.Y))
+        {
+            return null;
+        }
+
+        if (viewport.Stretch == VideoStretch.UniformToFill &&
+            (controlPoint.X < 0 || controlPoint.X > viewport.ControlWidth ||
+             controlPoint.Y < 0 || controlPoint.Y > viewport.ControlHeight))
         {
             return null;
         }
@@ -183,6 +248,17 @@ public static class OverlayGeometry
         if (VideoContentRect(viewport) is not { } content)
         {
             return null;
+        }
+
+        if (viewport.Stretch == VideoStretch.UniformToFill)
+        {
+            // Cut the rectangle to the control, as the bars are cut in the other modes.
+            var l = Math.Max(controlRect.X, 0);
+            var t = Math.Max(controlRect.Y, 0);
+            controlRect = new OverlayRect(
+                l, t,
+                Math.Min(controlRect.Right, viewport.ControlWidth) - l,
+                Math.Min(controlRect.Bottom, viewport.ControlHeight) - t);
         }
 
         return Clamp(new NormalizedBox(

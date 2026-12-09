@@ -222,4 +222,154 @@ public class OverlayGeometryTests
     {
         Assert.Null(OverlayGeometry.ToNormalized(new OverlayRect(200, 10, 200, 100), Letterbox()));
     }
+
+    // UniformToFill: 1920x1080 in 800x800 -> picture 1422.2x800 at x=-311.1 (left/right cropped).
+    private static OverlayViewport CropSides(double scale = 1.0) => new(1920, 1080, 800, 800, scale, VideoStretch.UniformToFill);
+
+    // 1080x1920 in 800x800 -> picture 800x1422.2 at y=-311.1 (top/bottom cropped).
+    private static OverlayViewport CropTopBottom(double scale = 1.0) => new(1080, 1920, 800, 800, scale, VideoStretch.UniformToFill);
+
+    [Fact]
+    public void UniformToFill_wider_video_is_cropped_left_and_right()
+    {
+        var c = OverlayGeometry.VideoContentRect(CropSides())!.Value;
+        Assert.Equal(800 * 16.0 / 9.0, c.Width, Eps);
+        Assert.Equal(800, c.Height, Eps);
+        Assert.Equal((800 - c.Width) / 2, c.X, Eps);
+        Assert.Equal(0, c.Y, Eps);
+        Assert.Equal(new OverlayRect(0, 0, 800, 800), OverlayGeometry.VisibleRect(CropSides()));
+    }
+
+    [Fact]
+    public void UniformToFill_taller_video_is_cropped_top_and_bottom()
+    {
+        var c = OverlayGeometry.VideoContentRect(CropTopBottom())!.Value;
+        Assert.Equal(800, c.Width, Eps);
+        Assert.Equal(800 * 16.0 / 9.0, c.Height, Eps);
+        Assert.Equal(0, c.X, Eps);
+        Assert.Equal((800 - c.Height) / 2, c.Y, Eps);
+    }
+
+    [Fact]
+    public void UniformToFill_same_aspect_equals_Uniform_and_Fill()
+    {
+        var box = new NormalizedBox(0.1, 0.2, 0.6, 0.9);
+        var uniform = new OverlayViewport(1600, 900, 800, 450, 1.0, VideoStretch.Uniform);
+        var fill = uniform with { Stretch = VideoStretch.Fill };
+        var cover = uniform with { Stretch = VideoStretch.UniformToFill };
+
+        var expected = OverlayGeometry.ToControl(box, uniform)!.Value;
+        AssertRect(expected, OverlayGeometry.ToControl(box, fill));
+        AssertRect(expected, OverlayGeometry.ToControl(box, cover));
+        AssertRect(OverlayGeometry.VideoContentRect(uniform)!.Value, OverlayGeometry.VideoContentRect(cover));
+    }
+
+    private static void AssertRect(OverlayRect expected, OverlayRect? actual)
+    {
+        Assert.NotNull(actual);
+        Assert.Equal(expected.X, actual.Value.X, Eps);
+        Assert.Equal(expected.Y, actual.Value.Y, Eps);
+        Assert.Equal(expected.Width, actual.Value.Width, Eps);
+        Assert.Equal(expected.Height, actual.Value.Height, Eps);
+    }
+
+    [Fact]
+    public void UniformToFill_box_fully_in_the_crop_is_not_drawable()
+    {
+        // Crop is 0..0.21875 of the width on each side.
+        Assert.Null(OverlayGeometry.ToControl(new NormalizedBox(0.01, 0.1, 0.2, 0.9), CropSides()));
+        Assert.Null(OverlayGeometry.ToControl(new NormalizedBox(0.8, 0.1, 0.99, 0.9), CropSides()));
+        Assert.Null(OverlayGeometry.ToControl(new NormalizedBox(0.1, 0.01, 0.9, 0.2), CropTopBottom()));
+    }
+
+    [Fact]
+    public void UniformToFill_box_straddling_the_crop_edge_is_clipped_to_the_control()
+    {
+        var c = OverlayGeometry.VideoContentRect(CropSides())!.Value;
+        var rect = OverlayGeometry.ToControl(new NormalizedBox(0.1, 0.25, 0.5, 0.75), CropSides())!.Value;
+        Assert.Equal(0, rect.X, Eps);
+        Assert.Equal(c.X + (0.5 * c.Width), rect.Right, Eps);
+        Assert.Equal(200, rect.Y, Eps);
+        Assert.Equal(400, rect.Height, Eps);
+
+        var tall = OverlayGeometry.ToControl(new NormalizedBox(0.2, 0.5, 0.4, 0.95), CropTopBottom())!.Value;
+        Assert.Equal(800, tall.Bottom, Eps);
+        Assert.Equal(160, tall.X, Eps);
+    }
+
+    [Fact]
+    public void UniformToFill_every_control_point_maps_inside_0_1_and_outside_is_null()
+    {
+        foreach (var vp in new[] { CropSides(), CropTopBottom() })
+        {
+            foreach (var (x, y) in new[] { (0.0, 0.0), (800.0, 800.0), (0.0, 800.0), (400.0, 400.0), (1.0, 799.0) })
+            {
+                var n = OverlayGeometry.ToNormalized(new OverlayPoint(x, y), vp);
+                Assert.NotNull(n);
+                Assert.InRange(n.Value.X, 0, 1);
+                Assert.InRange(n.Value.Y, 0, 1);
+            }
+
+            Assert.Equal(new NormalizedPoint(0.5, 0.5), OverlayGeometry.ToNormalized(new OverlayPoint(400, 400), vp));
+            Assert.Null(OverlayGeometry.ToNormalized(new OverlayPoint(-1, 400), vp));
+            Assert.Null(OverlayGeometry.ToNormalized(new OverlayPoint(400, 801), vp));
+        }
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void UniformToFill_round_trips_inside_the_visible_region(double scale)
+    {
+        foreach (var vp in new[] { CropSides(scale), CropTopBottom(scale), new OverlayViewport(704, 576, 333.3, 211.7, scale, VideoStretch.UniformToFill) })
+        {
+            // Visible box: the centre half of the frame is inside the visible area for these viewports.
+            var box = new NormalizedBox(0.4, 0.4, 0.6, 0.6);
+            var rect = OverlayGeometry.ToControl(box, vp)!.Value;
+            AssertBox(box, OverlayGeometry.ToNormalized(rect, vp));
+
+            var point = new OverlayPoint(vp.ControlWidth * 0.3, vp.ControlHeight * 0.7);
+            var n = OverlayGeometry.ToNormalized(point, vp)!.Value;
+            var back = OverlayGeometry.ToControl(new NormalizedBox(n.X, n.Y, 1, 1), vp)!.Value;
+            Assert.Equal(point.X, back.X, Eps);
+            Assert.Equal(point.Y, back.Y, Eps);
+
+            var device = OverlayGeometry.ToDevicePixels(box, vp)!.Value;
+            var dn = OverlayGeometry.DevicePixelToNormalized(new OverlayPoint(device.X, device.Y), vp)!.Value;
+            Assert.Equal(box.Left, dn.X, Eps);
+            Assert.Equal(box.Top, dn.Y, Eps);
+        }
+    }
+
+    [Fact]
+    public void UniformToFill_control_rect_is_cut_to_the_control()
+    {
+        // Rect hanging off the left edge of the control: only the visible part maps back.
+        var c = OverlayGeometry.VideoContentRect(CropSides())!.Value;
+        var n = OverlayGeometry.ToNormalized(new OverlayRect(-100, 0, 300, 800), CropSides());
+        AssertBox(new NormalizedBox(-c.X / c.Width, 0, (200 - c.X) / c.Width, 1), n);
+        Assert.Null(OverlayGeometry.ToNormalized(new OverlayRect(-100, 0, 50, 800), CropSides()));
+    }
+
+    [Theory]
+    [InlineData(0, 1080, 800, 800, 1.0)]
+    [InlineData(1920, 0, 800, 800, 1.0)]
+    [InlineData(1920, 1080, 0, 800, 1.0)]
+    [InlineData(1920, 1080, 800, 0, 1.0)]
+    [InlineData(1920, 1080, 800, 800, 0)]
+    [InlineData(1920, 1080, double.NaN, 800, 1.0)]
+    [InlineData(1920, 1080, 800, double.PositiveInfinity, 1.0)]
+    public void UniformToFill_degenerate_viewport_maps_nothing(int vw, int vh, double cw, double ch, double scale)
+    {
+        var vp = new OverlayViewport(vw, vh, cw, ch, scale, VideoStretch.UniformToFill);
+
+        Assert.Null(OverlayGeometry.VideoContentRect(vp));
+        Assert.Null(OverlayGeometry.VisibleRect(vp));
+        Assert.Null(OverlayGeometry.ToControl(new NormalizedBox(0, 0, 1, 1), vp));
+        Assert.Null(OverlayGeometry.ToNormalized(new OverlayPoint(1, 1), vp));
+        Assert.Null(OverlayGeometry.ToNormalized(new OverlayRect(0, 0, 1, 1), vp));
+        Assert.Null(OverlayGeometry.DevicePixelToNormalized(new OverlayPoint(1, 1), vp));
+    }
 }
