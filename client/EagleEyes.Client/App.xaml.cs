@@ -38,6 +38,11 @@ public partial class App : Application
             // The generated client is registered here and consumed only by CameraCatalog.
             builder.Services.AddGrpcClient<CameraService.CameraServiceClient>((sp, o) =>
                 o.Address = new Uri(sp.GetRequiredService<IOptions<ClientSettings>>().Value.BackendAddress));
+            builder.Services.AddGrpcClient<VmsService.VmsServiceClient>((sp, o) =>
+                o.Address = new Uri(sp.GetRequiredService<IOptions<ClientSettings>>().Value.BackendAddress));
+            builder.Services.AddSingleton<IAlarmFeed, GrpcAlarmFeed>();
+            // No playback RPC exists in the contracts yet: the stub reports no segments.
+            builder.Services.AddSingleton<IPlaybackClipSource, NullPlaybackClipSource>();
             builder.Services.AddSingleton<ICameraCatalog, CameraCatalog>();
             builder.Services.AddSingleton<ConnectionMonitor>();
             builder.Services.AddSingleton<IConnectionMonitor>(sp => sp.GetRequiredService<ConnectionMonitor>());

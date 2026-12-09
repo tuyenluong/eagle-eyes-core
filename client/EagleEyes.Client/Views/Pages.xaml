@@ -2,6 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="clr-namespace:EagleEyes.Client.ViewModels"
                     xmlns:controls="clr-namespace:EagleEyes.Client.Controls">
+  <controls:StarLengthConverter x:Key="StarLength"/>
+
   <!-- Colour dot + text for the connection state. Used by both windows. -->
   <DataTemplate DataType="{x:Type vm:ConnectionStatusViewModel}">
     <StackPanel Orientation="Horizontal">
@@ -86,7 +88,61 @@
   </DataTemplate>
 
   <DataTemplate DataType="{x:Type vm:PlaybackViewModel}">
-    <!-- TODO(card "Playback, overlay and alarm list"): playback, overlay and alarm list; reuses controls:VideoView. -->
-    <TextBlock Margin="12" FontSize="18" Text="Playback: TODO (card 'Playback, overlay and alarm list')"/>
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Left" Width="360" Margin="0,0,12,0">
+        <TextBlock FontSize="18" Text="Alarms" Margin="0,0,0,8"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock Text="Camera" VerticalAlignment="Center" Margin="0,0,4,0"/>
+          <ComboBox Width="110" ItemsSource="{Binding CameraOptions}" SelectedItem="{Binding CameraFilter}"/>
+          <TextBlock Text="Class" VerticalAlignment="Center" Margin="12,0,4,0"/>
+          <ComboBox Width="110" ItemsSource="{Binding ClassOptions}" SelectedItem="{Binding ClassFilter}"/>
+        </StackPanel>
+        <ListView Height="420" ItemsSource="{Binding Alarms}" SelectedItem="{Binding SelectedAlarm}">
+          <ListView.View>
+            <GridView>
+              <GridViewColumn Header="Time (UTC)" Width="130" DisplayMemberBinding="{Binding TsUtc, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}"/>
+              <GridViewColumn Header="Camera" Width="110" DisplayMemberBinding="{Binding CameraId}"/>
+              <GridViewColumn Header="Class" Width="90" DisplayMemberBinding="{Binding ClassLabel}"/>
+            </GridView>
+          </ListView.View>
+        </ListView>
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+        <TextBlock Text="Stretch" VerticalAlignment="Center" Margin="0,0,4,0"/>
+        <ComboBox Width="130" ItemsSource="{Binding StretchModes}" SelectedItem="{Binding Stretch}"/>
+        <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding ClipStateText}"/>
+      </StackPanel>
+      <!-- Timeline: red bars are gaps (no recording) over the shown window. -->
+      <ItemsControl DockPanel.Dock="Bottom" Height="24" Margin="0,8,0,0" ItemsSource="{Binding TimelineGaps}">
+        <ItemsControl.Template>
+          <ControlTemplate TargetType="ItemsControl">
+            <Border Background="#CFC" BorderBrush="Gray" BorderThickness="1"><ItemsPresenter/></Border>
+          </ControlTemplate>
+        </ItemsControl.Template>
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><Grid/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <!-- Grid star columns: leading space, then the gap. -->
+            <Grid ToolTip="{Binding Text}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding StartFraction, Converter={StaticResource StarLength}}"/>
+                <ColumnDefinition Width="{Binding WidthFraction, Converter={StaticResource StarLength}}"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Rectangle Grid.Column="1" Fill="IndianRed"/>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Grid>
+        <controls:VideoView StreamPath="{Binding ClipSegmentId}"/>
+        <controls:OverlayLayer Items="{Binding OverlayItems}" FramePts="{Binding FramePts}"
+                               CurrentFramePts="{Binding CurrentFramePts}"
+                               VideoPixelWidth="{Binding VideoPixelWidth}" VideoPixelHeight="{Binding VideoPixelHeight}"
+                               StretchMode="{Binding Stretch}"/>
+      </Grid>
+    </DockPanel>
   </DataTemplate>
 </ResourceDictionary>
