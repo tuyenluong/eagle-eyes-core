@@ -79,4 +79,91 @@ public sealed class DbSegmentIndexWriterTests : IAsyncDisposable
         await using var db = new EagleEyesDbContext(options);
         Assert.Equal(0, await db.RecordingSegments.CountAsync(Ct));
     }
+
+    private static async Task<long?> StoredFrameCountAsync(DbContextOptions<EagleEyesDbContext> options)
+    {
+        await using var db = new EagleEyesDbContext(options);
+        return (await db.RecordingSegments.AsNoTracking().SingleAsync(Ct)).FrameCount;
+    }
+
+    [Fact]
+    public async Task The_counted_frames_are_stored_on_the_row()
+    {
+        var options = await CreateAsync();
+        var counter = new FakeFrameCounter(_ => Task.FromResult<long?>(900));
+
+        Assert.True(await new DbSegmentIndexWriter(options, NullLogger<DbSegmentIndexWriter>.Instance, counter)
+            .RecordClosedAsync(new CameraId(TestCamera), Segment(), Ct));
+
+        Assert.Equal(900, await StoredFrameCountAsync(options));
+        Assert.Equal([Segment().Path], counter.Paths);
+    }
+
+    [Fact]
+    public async Task A_counter_that_cannot_count_leaves_the_frame_count_null()
+    {
+        var options = await CreateAsync();
+        var counter = new FakeFrameCounter(_ => Task.FromResult<long?>(null));
+
+        Assert.True(await new DbSegmentIndexWriter(options, NullLogger<DbSegmentIndexWriter>.Instance, counter)
+            .RecordClosedAsync(new CameraId(TestCamera), Segment(), Ct));
+
+        Assert.Null(await StoredFrameCountAsync(options));
+    }
+
+    [Fact]
+    public async Task A_counter_that_throws_still_lets_the_row_be_written_without_a_count()
+    {
+        var options = await CreateAsync();
+        var counter = new FakeFrameCounter(_ => throw new InvalidOperationException("probe broke"));
+
+        Assert.True(await new DbSegmentIndexWriter(options, NullLogger<DbSegmentIndexWriter>.Instance, counter)
+            .RecordClosedAsync(new CameraId(TestCamera), Segment(), Ct));
+
+        Assert.Null(await StoredFrameCountAsync(options));
+    }
+
+    [Fact]
+    public async Task An_already_indexed_file_is_not_counted_again()
+    {
+        var options = await CreateAsync();
+        var counter = new FakeFrameCounter(_ => Task.FromResult<long?>(30));
+        var writer = new DbSegmentIndexWriter(options, NullLogger<DbSegmentIndexWriter>.Instance, counter);
+
+        Assert.True(await writer.RecordClosedAsync(new CameraId(TestCamera), Segment(), Ct));
+        Assert.False(await writer.RecordClosedAsync(new CameraId(TestCamera), Segment(), Ct));
+
+        Assert.Single(counter.Paths);
+    }
+
+    [Fact]
+    public async Task Cancellation_during_the_count_writes_no_row()
+    {
+        var options = await CreateAsync();
+        using var cts = new CancellationTokenSource();
+        var counter = new FakeFrameCounter(ct =>
+        {
+            cts.Cancel();
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult<long?>(1);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new DbSegmentIndexWriter(options, NullLogger<DbSegmentIndexWriter>.Instance, counter)
+                .RecordClosedAsync(new CameraId(TestCamera), Segment(), cts.Token));
+
+        await using var db = new EagleEyesDbContext(options);
+        Assert.Equal(0, await db.RecordingSegments.CountAsync(Ct));
+    }
+
+    private sealed class FakeFrameCounter(Func<CancellationToken, Task<long?>> count) : ISegmentFrameCounter
+    {
+        public List<string> Paths { get; } = [];
+
+        public Task<long?> CountFramesAsync(string path, CancellationToken cancellationToken)
+        {
+            Paths.Add(path);
+            return count(cancellationToken);
+        }
+    }
 }

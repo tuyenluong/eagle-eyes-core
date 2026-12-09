@@ -15,6 +15,7 @@ namespace EagleEyes.Service.Tests;
 public sealed class RecordingSegmentIndexLiveTests
 {
     private const string CameraName = "cam-1";
+    private const int FrameRate = 15;
 
     [Fact]
     public async Task A_real_ffmpeg_run_indexes_one_row_per_segment_written_on_close()
@@ -24,6 +25,8 @@ public sealed class RecordingSegmentIndexLiveTests
         if (ffmpeg is null) return;
         var ct = TestContext.Current.CancellationToken;
         if (!Regex.IsMatch(await EncodersAsync(ffmpeg, ct), @"\slibx264\s")) return;
+        // Frame counts are checked only when ffprobe is there; without it the rows carry none.
+        var ffprobe = FindOnPath("ffprobe");
 
         var temp = Directory.CreateTempSubdirectory("eagleeyes-segindex-");
         try
@@ -55,7 +58,7 @@ public sealed class RecordingSegmentIndexLiveTests
                 "-force_key_frames", "expr:gte(t,n_forced*2)",
             ]);
             var arguments = FfmpegRecordingArguments.Build(
-                options, ["-re", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=15"]);
+                options, ["-re", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=" + FrameRate]);
             arguments = [.. arguments.Take(arguments.Count - FfmpegRecordingArguments.OutputArguments(options).Count), .. output];
             var supervisor = new CameraRecordingSupervisor(
                 options.Camera,
@@ -67,7 +70,12 @@ public sealed class RecordingSegmentIndexLiveTests
                 NullLogger<CameraRecordingSupervisor>.Instance,
                 TimeProvider.System,
                 environment: FfmpegRecordingArguments.ChildEnvironment,
-                segments: new DbSegmentIndexWriter(dbOptions, NullLogger<DbSegmentIndexWriter>.Instance),
+                segments: new DbSegmentIndexWriter(
+                    dbOptions,
+                    NullLogger<DbSegmentIndexWriter>.Instance,
+                    ffprobe is null
+                        ? null
+                        : new FfprobeSegmentFrameCounter(ffprobe, FfprobeSegmentFrameCounter.DefaultTimeout, NullLogger<FfprobeSegmentFrameCounter>.Instance)),
                 segmentFolder: folder,
                 pollInterval: TimeSpan.FromMilliseconds(500));
 
@@ -138,8 +146,26 @@ public sealed class RecordingSegmentIndexLiveTests
                 Assert.True(gap <= TimeSpan.FromSeconds(0.5), $"gap of {gap} between segments {i - 1} and {i}");
             }
 
+            if (ffprobe is null)
+            {
+                Assert.All(all, r => Assert.Null(r.FrameCount));
+            }
+            else
+            {
+                // The source runs at FrameRate, so a non-final segment holds about duration * FrameRate frames.
+                for (var i = 0; i < all.Count - 1; i++)
+                {
+                    var expected = (all[i].EndedAt!.Value - all[i].StartedAt).TotalSeconds * FrameRate;
+                    var frames = all[i].FrameCount;
+                    Assert.NotNull(frames);
+                    Assert.True(frames > 0, $"segment {i} has {frames} frames");
+                    Assert.InRange((double)frames!.Value, expected * 0.75, expected * 1.25);
+                }
+            }
+
             Console.WriteLine("SEGINDEX rows=" + all.Count + " durations=" +
-                string.Join(",", all.Select(r => (r.EndedAt!.Value - r.StartedAt).TotalSeconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))));
+                string.Join(",", all.Select(r => (r.EndedAt!.Value - r.StartedAt).TotalSeconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))) +
+                " frames=" + string.Join(",", all.Select(r => r.FrameCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")));
         }
         finally
         {

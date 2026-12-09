@@ -19,12 +19,16 @@ public interface ISegmentIndexWriter
 /// Inserts <c>recording_segments</c> rows through a short-lived context per write.
 /// </summary>
 /// <remarks>
-/// Rows are written at close, so <c>ended_at</c> is never null. <c>frame_count</c> stays null: counting
-/// frames needs ffprobe, which this writer does not run. <c>size_bytes</c> is the file length at close,
+/// Rows are written at close, so <c>ended_at</c> is never null. <c>frame_count</c> comes from the
+/// frame counter, and is null when there is none or it cannot count; a failed count never stops the row
+/// from being written. <c>size_bytes</c> is the file length at close,
 /// or 0 when the file is no longer there. An unknown camera is refused by the foreign key and the
 /// exception propagates.
 /// </remarks>
-public sealed class DbSegmentIndexWriter(DbContextOptions<EagleEyesDbContext> options, ILogger<DbSegmentIndexWriter> logger)
+public sealed class DbSegmentIndexWriter(
+    DbContextOptions<EagleEyesDbContext> options,
+    ILogger<DbSegmentIndexWriter> logger,
+    ISegmentFrameCounter? frames = null)
     : ISegmentIndexWriter
 {
     /// <inheritdoc />
@@ -43,6 +47,7 @@ public sealed class DbSegmentIndexWriter(DbContextOptions<EagleEyesDbContext> op
             return false;
         }
 
+        var frameCount = await CountFramesAsync(segment.Path, cancellationToken).ConfigureAwait(false);
         db.RecordingSegments.Add(new RecordingSegment
         {
             CameraId = camera.Value,
@@ -50,12 +55,26 @@ public sealed class DbSegmentIndexWriter(DbContextOptions<EagleEyesDbContext> op
             StartedAt = started,
             EndedAt = ended,
             SizeBytes = File.Exists(segment.Path) ? new FileInfo(segment.Path).Length : 0,
-            FrameCount = null,
+            FrameCount = frameCount,
             StartClock = SegmentStartClock.Wall,
         });
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         logger.LogDebug("Indexed segment {Path} for camera {Camera}", segment.Path, camera);
         return true;
+    }
+
+    private async Task<long?> CountFramesAsync(string path, CancellationToken cancellationToken)
+    {
+        if (frames is null) return null;
+        try
+        {
+            return await frames.CountFramesAsync(path, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Frame count failed for segment {Path}; indexing it without one", path);
+            return null;
+        }
     }
 }

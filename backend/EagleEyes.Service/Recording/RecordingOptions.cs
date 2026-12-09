@@ -25,6 +25,12 @@ public sealed class RecordingOptions
     /// <summary>The FFmpeg executable: a bare name resolved on PATH, or a full path.</summary>
     public string FfmpegPath { get; set; } = "ffmpeg";
 
+    /// <summary>
+    /// The ffprobe executable used to count the frames of each closed segment: a bare name resolved on
+    /// PATH, or a full path. When it cannot be run, segments are indexed without a frame count.
+    /// </summary>
+    public string FfprobePath { get; set; } = "ffprobe";
+
     /// <summary>The absolute directory that holds one sub-directory of segment files per camera.</summary>
     public string OutputRoot { get; set; } = "";
 
