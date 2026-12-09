@@ -1,6 +1,6 @@
 using EagleEyes.Service;
 
-var app = EagleEyesHost.Build(args);
+var app = EagleEyesHost.Build(args, useSerilog: true);
 app.Run();
 
 // Exposed so tests can build the same host in-process.
@@ -9,20 +9,35 @@ namespace EagleEyes.Service
     using EagleEyes.Core;
     using EagleEyes.Service.Cameras;
     using EagleEyes.Service.Events;
+    using EagleEyes.Service.Health;
     using EagleEyes.Service.Clips;
     using EagleEyes.Service.MediaServer;
     using EagleEyes.Service.Playback;
     using EagleEyes.Service.Recording;
     using EagleEyes.Service.Retention;
     using Microsoft.Extensions.Options;
+    using Serilog;
 
     /// <summary>Builds the service host.</summary>
     public static class EagleEyesHost
     {
         /// <summary>Builds (does not start) the web application. <paramref name="configureServices"/> lets tests override registrations.</summary>
-        public static WebApplication Build(string[] args, Action<IServiceCollection>? configureServices = null)
+        /// <param name="args">Command-line arguments.</param>
+        /// <param name="configureServices">Overrides registrations.</param>
+        /// <param name="useSerilog">
+        /// Replaces the default logging with Serilog configured from the "Serilog" section (console and a rolling file).
+        /// Only Program.cs sets it, so a host built in-process by a test never opens a log file.
+        /// </param>
+        public static WebApplication Build(string[] args, Action<IServiceCollection>? configureServices = null, bool useSerilog = false)
         {
             var builder = WebApplication.CreateBuilder(args);
+
+            if (useSerilog)
+            {
+                builder.Host.UseSerilog((context, services, logger) => logger
+                    .ReadFrom.Configuration(context.Configuration)
+                    .ReadFrom.Services(services));
+            }
 
             // No-op when run as a console (any OS); hooks into the Service Control Manager on Windows.
             builder.Host.UseWindowsService(options => options.ServiceName = "EagleEyes");
@@ -87,6 +102,12 @@ namespace EagleEyes.Service
                     paths = h.Paths.Select(p => new { name = p.Name, ready = p.Ready }),
                 };
                 return h.Reachable ? Results.Ok(body) : Results.Json(body, statusCode: 503);
+            });
+            app.MapGet("/health/recording", async (IServiceProvider sp, IConfiguration config, ICameraSource cameras, CancellationToken ct) =>
+            {
+                var enabled = config.GetSection(RecordingOptions.SectionName).GetValue<bool>(nameof(RecordingOptions.Enabled));
+                var report = await new RecordingHealth(enabled, sp.GetRequiredService<IRecordingDiagnostics>, cameras).CheckAsync(ct);
+                return Results.Json(report, statusCode: report.StatusCode);
             });
             // Rejected and dropped events where a human can read them. "An integration that fails
             // quietly is the failure mode we said we would not accept."

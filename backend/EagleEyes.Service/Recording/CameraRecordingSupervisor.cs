@@ -56,6 +56,9 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
     private CancellationTokenSource? _stop;
     private Task? _loop;
     private DateTimeOffset? _startedUtc;
+    private int _started;
+    private string? _lastFailure;
+    private DateTimeOffset? _lastSegmentClosedUtc;
 
     /// <summary>Creates a supervisor. It does nothing until <see cref="Start"/>.</summary>
     /// <param name="camera">The camera.</param>
@@ -138,6 +141,18 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             DateTimeOffset? started;
             lock (_gate) started = _startedUtc;
             return new RecorderStatus(Camera, started is not null, started);
+        }
+    }
+
+    /// <summary>Read-only health detail: restarts so far, the last failure and the last closed segment.</summary>
+    public RecordingDiagnostics Diagnostics
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return new RecordingDiagnostics(Camera, _startedUtc is not null, _startedUtc, Math.Max(0, _started - 1), _lastFailure, _lastSegmentClosedUtc);
+            }
         }
     }
 
@@ -228,6 +243,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Could not start the recording process for camera {Camera}", Camera);
+                SetFailure($"start failed: {ex.Message}");
                 if (outageStart is null)
                 {
                     outageStart = _time.GetUtcNow();
@@ -241,6 +257,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             await using (child.ConfigureAwait(false))
             {
                 SetStarted(child.StartedUtc);
+                lock (_gate) _started++;
                 if (child.ProcessId is { } pid) _pidFile?.Write(pid);
                 try
                 {
@@ -269,6 +286,7 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
                     outageStart = dataEnd ?? exitedAt;
                     outageReason = GapReason.ProcessExited;
                     outageDetail = Describe(exit);
+                    SetFailure(outageDetail);
                     delay = _backoff.NextDelay(exitedAt - child.StartedUtc);
                     _logger.LogWarning(
                         "Recording process for camera {Camera} exited ({Detail}); restarting in {Delay}",
@@ -498,6 +516,10 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
             {
                 await _segments.RecordClosedAsync(Camera, segment, token).ConfigureAwait(false);
                 _reported.Add(segment.Path);
+                lock (_gate)
+                {
+                    if (_lastSegmentClosedUtc is null || segment.EndedAt > _lastSegmentClosedUtc) _lastSegmentClosedUtc = segment.EndedAt;
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
             {
@@ -561,6 +583,11 @@ public sealed class CameraRecordingSupervisor : IAsyncDisposable
         {
             _logger.LogError(ex, "Could not record the recording gap for camera {Camera} from {Start} to {End}", Camera, start, end);
         }
+    }
+
+    private void SetFailure(string detail)
+    {
+        lock (_gate) _lastFailure = detail;
     }
 
     private void SetStarted(DateTimeOffset? startedUtc)

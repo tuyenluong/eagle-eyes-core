@@ -22,6 +22,9 @@
     <!-- MQTT, the event bus between the AI provider and us (D6). -->
     <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
     <PackageVersion Include="MQTTnet.Server" Version="5.2.0.1603" />
+    <!-- Structured logs with a rolling file (Serilog section of appsettings). -->
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <!-- Client. CommunityToolkit.Mvvm instead of hand-rolled MVVM base classes. -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>

@@ -16,3 +16,6 @@ auto.key
 auto.crt
 *.pem
 *.pfx
+
+# Rolling service logs (Serilog file sink, relative to the working directory)
+logs/

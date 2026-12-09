@@ -13,7 +13,7 @@ namespace EagleEyes.Service.Recording;
 /// shutting down never leaves a process recording. A child left behind by a run that died without
 /// stopping is found through its <see cref="RecordingPidFile"/> and killed before a new one starts.
 /// </remarks>
-public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
+public sealed class FfmpegRecorder : IRecorder, IRecordingDiagnostics, IAsyncDisposable
 {
     private readonly ICameraSource _cameras;
     private readonly IRecordingProcessLauncher _launcher;
@@ -185,6 +185,15 @@ public sealed class FfmpegRecorder : IRecorder, IAsyncDisposable
         }
 
         return Task.FromResult(statuses);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<RecordingDiagnostics> GetDiagnostics()
+    {
+        lock (_gate)
+        {
+            return _supervisors.Values.Select(s => s.Diagnostics).OrderBy(d => d.Camera.Value, StringComparer.Ordinal).ToList();
+        }
     }
 
     /// <inheritdoc />

@@ -7,6 +7,8 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
     <PackageReference Include="Grpc.AspNetCore" />
     <PackageReference Include="MQTTnet" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.File" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="EagleEyes.Service.Tests" />

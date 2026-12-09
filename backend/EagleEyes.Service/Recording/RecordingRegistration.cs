@@ -29,6 +29,7 @@ public static class RecordingRegistration
         services.TryAddSingleton<ISegmentFrameCounter, FfprobeSegmentFrameCounter>();
         services.TryAddSingleton<ISegmentIndexWriter, DbSegmentIndexWriter>();
         services.AddSingleton<FfmpegRecorder>();
+        services.AddSingleton<IRecordingDiagnostics>(sp => sp.GetRequiredService<FfmpegRecorder>());
         services.AddSingleton<IRecorder>(sp =>
         {
             var recorder = sp.GetRequiredService<FfmpegRecorder>();
