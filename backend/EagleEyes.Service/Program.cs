@@ -88,6 +88,7 @@ namespace EagleEyes.Service
             }));
             app.MapPlayback();
             app.MapGrpcService<CameraGrpcService>();
+            app.MapGrpcService<VmsGrpcService>();
             return app;
         }
     }

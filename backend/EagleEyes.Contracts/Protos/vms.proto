@@ -24,8 +24,11 @@ option csharp_namespace = "EagleEyes.Contracts.V1";
 service VmsService {
   // Server streaming event feed for the client (seam S12). The server pushes every
   // event it accepts; the client reconnects with backoff and dedupes on `event_id`,
-  // because delivery is at-least-once (D6).
-  rpc StreamEvents(StreamEventsRequest) returns (stream AiEvent);
+  // because delivery is at-least-once (D6). Each event comes wrapped with a server
+  // cursor; a client that reconnects sends the last cursor it saw as `resume_after`
+  // and gets everything stored after it, so a disconnect is never a silent hole.
+  // See "Event stream catch-up" in Protos/README.md.
+  rpc StreamEvents(StreamEventsRequest) returns (stream StreamedEvent);
 
   // Reads the effective configuration the AI server is being given (seam S7 payload).
   // This is a read of config, not an edit: edits are a separate card.
@@ -118,6 +121,22 @@ message StreamEventsRequest {
   // Payload version the caller can read. The server rejects a version it does not
   // understand instead of streaming events the caller would misread.
   uint32 schema_version = 1;
+
+  // Catch-up cursor: the `cursor` of the last StreamedEvent the caller received.
+  // The server first replays every stored event with a cursor greater than this, in
+  // cursor order, then continues live. 0 means "live only, from now". Not a frame
+  // time: `ts_utc` is frame time and events arrive late and out of order, so a
+  // timestamp would silently skip late arrivals.
+  uint64 resume_after = 2;
+}
+
+// One item of the event stream: the event, unchanged, plus the server cursor.
+// The cursor is assigned by the server when the event is stored, in arrival order,
+// and only goes up. It is NOT part of AiEvent, whose twelve fields are the contract
+// shared with the MQTT bus, where there is no server cursor.
+message StreamedEvent {
+  uint64 cursor = 1;
+  AiEvent event = 2;
 }
 
 // ---------------------------------------------------------------------------

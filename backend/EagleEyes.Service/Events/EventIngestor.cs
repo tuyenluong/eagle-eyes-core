@@ -26,8 +26,17 @@ namespace EagleEyes.Service.Events;
 /// every consumer relies on. Loud and countable, not quiet.
 /// </para>
 /// </remarks>
-public sealed class EventIngestor(EventStore store, EventCounters counters, ILogger<EventIngestor> logger)
+public sealed class EventIngestor(
+    EventStore store,
+    EventCounters counters,
+    ILogger<EventIngestor> logger,
+    EventBroadcaster? broadcaster = null)
 {
+    // Store and publish happen under one gate so the live feed sees events in cursor order. Without
+    // it, two concurrent ingests could publish cursor N+1 before N, and a client that disconnected
+    // between the two would resume after N+1 and never see N.
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
     /// <summary>The counters this ingestor is filling in.</summary>
     public EventCounters Counters => counters;
 
@@ -53,9 +62,16 @@ public sealed class EventIngestor(EventStore store, EventCounters counters, ILog
         }
 
         StoreResult result;
+        await _gate.WaitAsync(cancellationToken);
         try
         {
             result = await store.StoreAsync(aiEvent!, DateTimeOffset.UtcNow, cancellationToken);
+            if (result.Outcome == EventOutcome.Stored && broadcaster is not null)
+            {
+                // After the commit, never before: a subscriber must never see a cursor the store
+                // cannot replay. Publish never waits on a subscriber.
+                broadcaster.Publish(new StreamedEvent { Cursor = (ulong)result.Cursor, Event = aiEvent!.Clone() });
+            }
         }
         catch (OperationCanceledException)
         {
@@ -73,6 +89,10 @@ public sealed class EventIngestor(EventStore store, EventCounters counters, ILog
                 aiEvent.CameraId,
                 counters.Count(EventOutcome.StoreFailed));
             return EventOutcome.StoreFailed;
+        }
+        finally
+        {
+            _gate.Release();
         }
 
         counters.Record(result.Outcome);

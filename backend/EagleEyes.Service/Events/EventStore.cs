@@ -8,7 +8,11 @@ namespace EagleEyes.Service.Events;
 /// <summary>The result of one attempt to store one event, and what we found out while trying.</summary>
 /// <param name="Outcome">What happened.</param>
 /// <param name="Detail">What to tell the log. Empty when the event simply stored.</param>
-public readonly record struct StoreResult(EventOutcome Outcome, string Detail);
+/// <param name="Cursor">
+/// The stream cursor the row was given (its <c>id</c>: SQLite AUTOINCREMENT, so it only goes up and
+/// is never reused). Set only when <paramref name="Outcome"/> is <see cref="EventOutcome.Stored"/>.
+/// </param>
+public readonly record struct StoreResult(EventOutcome Outcome, string Detail, long Cursor = 0);
 
 /// <summary>
 /// Stores an accepted event exactly once. Idempotency is the database's guarantee, not ours: we
@@ -50,7 +54,7 @@ public sealed class EventStore(DbContextOptions<EagleEyesDbContext> options, ILo
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            return new StoreResult(EventOutcome.Stored, "");
+            return new StoreResult(EventOutcome.Stored, "", row.Id);
         }
         catch (DbUpdateException ex) when (Says(ex, UniqueViolation))
         {
@@ -76,6 +80,25 @@ public sealed class EventStore(DbContextOptions<EagleEyesDbContext> options, ILo
                 EventOutcome.StoreFailed,
                 $"the write failed and may succeed on a retry: {Innermost(ex).GetType().Name}: {Innermost(ex).Message}");
         }
+    }
+
+    /// <summary>
+    /// Reads stored events with a cursor greater than <paramref name="afterCursor"/>, in cursor order.
+    /// This is the catch-up read of the event stream (see "Event stream catch-up" in Protos/README.md).
+    /// </summary>
+    /// <param name="afterCursor">Exclusive lower bound.</param>
+    /// <param name="max">Page size.</param>
+    /// <param name="cancellationToken">Stops the read.</param>
+    /// <returns>Up to <paramref name="max"/> events, oldest cursor first.</returns>
+    public async Task<IReadOnlyList<StreamedEvent>> ReadAfterAsync(long afterCursor, int max, CancellationToken cancellationToken)
+    {
+        await using var db = new EagleEyesDbContext(options);
+        var rows = await db.Events.AsNoTracking()
+            .Where(e => e.Id > afterCursor)
+            .OrderBy(e => e.Id)
+            .Take(max)
+            .ToListAsync(cancellationToken);
+        return rows.Select(r => new StreamedEvent { Cursor = (ulong)r.Id, Event = EventRowMapper.ToAiEvent(r) }).ToList();
     }
 
     private async Task<StoreResult> ClassifyDuplicateAsync(AiEvent aiEvent, Data.Event row, CancellationToken cancellationToken)

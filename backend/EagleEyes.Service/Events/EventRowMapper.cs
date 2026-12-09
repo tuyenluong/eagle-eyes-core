@@ -38,6 +38,27 @@ internal static class EventRowMapper
         ReceivedAt = EagleEyesDbContext.ToStoredPrecision(receivedAt),
     };
 
+    /// <summary>Rebuilds the wire event from a stored row, for the event stream's catch-up read.</summary>
+    /// <param name="row">The stored row.</param>
+    /// <returns>The event. A NULL column comes back as the field's empty value, which is how it arrived.</returns>
+    public static AiEvent ToAiEvent(Data.Event row) => new()
+    {
+        SchemaVersion = row.SchemaVersion,
+        EventId = row.EventId,
+        CameraId = row.CameraId,
+        RuleId = row.RuleId ?? "",
+        ModuleIdVersion = row.ModuleIdVersion,
+        Class = row.EventClass,
+        ZoneId = row.ZoneId ?? "",
+        TsUtc = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(row.TsUtc),
+        Pts = row.Pts is null ? null : Google.Protobuf.WellKnownTypes.Duration.FromTimeSpan(TimeSpan.FromTicks(row.Pts.Value * 10)),
+        Confidence = row.Confidence,
+        Bbox = row.BboxLeft is null
+            ? null
+            : new BoundingBox { Left = row.BboxLeft.Value, Top = row.BboxTop!.Value, Right = row.BboxRight!.Value, Bottom = row.BboxBottom!.Value },
+        ClipRef = row.ClipRef ?? "",
+    };
+
     /// <summary>
     /// What a stored row and a freshly arrived copy of the same <c>event_id</c> disagree about.
     /// Arrival time is not compared: a replay arrives later by definition.

@@ -26,6 +26,8 @@ public static class EventsRegistration
             return EagleEyesDb.Options(path);
         });
         services.AddSingleton<EventStore>();
+        services.Configure<EventStreamOptions>(configuration.GetSection(EventStreamOptions.SectionName));
+        services.AddSingleton(sp => new EventBroadcaster(sp.GetRequiredService<IOptions<EventStreamOptions>>().Value.SubscriberBuffer));
         services.AddSingleton<EventIngestor>();
         services.AddSingleton<IAiEventSource>(sp =>
         {

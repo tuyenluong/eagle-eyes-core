@@ -95,7 +95,10 @@ public class AiEventSchemaTests
 
         Assert.False(streamEvents.IsClientStreaming);
         Assert.True(streamEvents.IsServerStreaming);
-        Assert.Equal(AiEvent.Descriptor, streamEvents.OutputType);
+        // The stream wraps the unchanged AiEvent with a server cursor for catch-up on reconnect.
+        Assert.Equal(StreamedEvent.Descriptor, streamEvents.OutputType);
+        Assert.Equal(AiEvent.Descriptor, StreamedEvent.Descriptor.FindFieldByNumber(2).MessageType);
+        Assert.Equal("resume_after", StreamEventsRequest.Descriptor.FindFieldByNumber(2).Name);
     }
 
     [Fact]
