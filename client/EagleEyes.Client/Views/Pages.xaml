@@ -50,11 +50,33 @@
   </DataTemplate>
 
   <DataTemplate DataType="{x:Type vm:CameraWallViewModel}">
-    <!-- TODO(card "Camera wall"): replace with the tiled wall; each tile hosts controls:VideoView. -->
-    <Grid Margin="12">
-      <TextBlock FontSize="18" Text="Camera wall: TODO (card 'Camera wall')" HorizontalAlignment="Center" VerticalAlignment="Top"/>
-      <controls:VideoView Margin="0,40,0,0" StreamPath="(sample)"/>
-    </Grid>
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+        <Button Content="1" Width="40" Command="{Binding SetLayoutCommand}" CommandParameter="1"/>
+        <Button Content="4" Width="40" Margin="4,0,0,0" Command="{Binding SetLayoutCommand}" CommandParameter="4"/>
+        <Button Content="9" Width="40" Margin="4,0,0,0" Command="{Binding SetLayoutCommand}" CommandParameter="9"/>
+        <Button Content="Prev" Width="60" Margin="16,0,0,0" Command="{Binding PreviousPageCommand}"/>
+        <Button Content="Next" Width="60" Margin="4,0,0,0" Command="{Binding NextPageCommand}"/>
+        <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding PageText}"/>
+      </StackPanel>
+      <ItemsControl ItemsSource="{Binding Tiles}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="{Binding DataContext.Columns, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Margin="2" BorderBrush="Gray" BorderThickness="1" Background="#202020">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Foreground="White" FontSize="16" HorizontalAlignment="Center" Text="{Binding CameraName}"/>
+                <TextBlock Foreground="LightGray" HorizontalAlignment="Center" Text="{Binding StateText}"/>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DockPanel>
   </DataTemplate>
 
   <DataTemplate DataType="{x:Type vm:PlaybackViewModel}">

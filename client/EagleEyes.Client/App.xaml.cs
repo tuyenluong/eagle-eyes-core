@@ -45,6 +45,7 @@ public partial class App : Application
 
             builder.Services.AddSingleton<ConnectionStatusViewModel>();
             builder.Services.AddSingleton<CameraListViewModel>();
+            builder.Services.AddSingleton<EagleEyes.Client.Core.Wall.ITileDecoderFactory, NullTileDecoderFactory>();
             builder.Services.AddSingleton<CameraWallViewModel>();
             builder.Services.AddSingleton<PlaybackViewModel>();
             builder.Services.AddSingleton<ShellViewModel>();
