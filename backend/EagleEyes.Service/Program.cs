@@ -9,6 +9,7 @@ namespace EagleEyes.Service
     using EagleEyes.Core;
     using EagleEyes.Service.Cameras;
     using EagleEyes.Service.Events;
+    using EagleEyes.Service.Clips;
     using EagleEyes.Service.MediaServer;
     using EagleEyes.Service.Recording;
     using EagleEyes.Service.Retention;
@@ -54,6 +55,9 @@ namespace EagleEyes.Service
 
             // Retention: deletes old segments and rows. Off unless Retention:Enabled.
             builder.Services.AddRetention(builder.Configuration);
+
+            // Event clips and snapshots: cut from recorded segments into the object store. Off unless Clips:Enabled.
+            builder.Services.AddClipExtraction(builder.Configuration);
 
             configureServices?.Invoke(builder.Services);
 
