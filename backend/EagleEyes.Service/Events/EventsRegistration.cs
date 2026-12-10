@@ -1,5 +1,6 @@
 using EagleEyes.Core;
 using EagleEyes.Data;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace EagleEyes.Service.Events;
@@ -26,6 +27,10 @@ public static class EventsRegistration
             return EagleEyesDb.Options(path);
         });
         services.AddSingleton<EventStore>();
+        // PROPOSAL: the webhook writes snapshots to the same store root the clip worker uses ("Clips:StoreRoot").
+        // TryAdd, so the clip registration or a test may supply its own.
+        services.TryAddSingleton<IObjectStore>(sp =>
+            new Clips.FilesystemObjectStore(configuration[$"{Clips.ClipExtractionOptions.SectionName}:{nameof(Clips.ClipExtractionOptions.StoreRoot)}"] ?? "clips"));
         services.Configure<EventStreamOptions>(configuration.GetSection(EventStreamOptions.SectionName));
         services.AddSingleton(sp => new EventBroadcaster(sp.GetRequiredService<IOptions<EventStreamOptions>>().Value.SubscriberBuffer));
         services.AddSingleton<EventIngestor>();

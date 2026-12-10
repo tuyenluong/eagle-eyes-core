@@ -9,7 +9,7 @@ namespace EagleEyes.Service.Events;
 /// and storage are the MQTT path's own.
 /// </summary>
 /// <remarks>
-/// Stored events are republished onto the bus (<see cref="WebhookRepublisher"/>). TLS-only and per-server bearer keys are in <see cref="WebhookAuth"/>. Not here yet: snapshot upload.
+/// Stored events are republished onto the bus (<see cref="WebhookRepublisher"/>). TLS-only and per-server bearer keys are in <see cref="WebhookAuth"/>. A snapshot may ride along as multipart/form-data (<see cref="WebhookSnapshotUpload"/>).
 /// Until auth exists the endpoint is OFF by default (<c>EventWebhook:Enabled</c>, PROPOSAL: the card does
 /// not name the flag) and, when off, the route is not mapped at all (404).
 /// </remarks>
@@ -41,7 +41,7 @@ public static class WebhookEventEndpoint
     }
 
     private static async Task<IResult> HandleAsync(
-        HttpRequest request, IConfiguration configuration, EventIngestor ingestor, WebhookRepublisher republisher, EventCounters counters, ILogger<EventIngestor> logger, CancellationToken ct)
+        HttpRequest request, IServiceProvider services, IConfiguration configuration, EventIngestor ingestor, WebhookRepublisher republisher, EventCounters counters, ILogger<EventIngestor> logger, CancellationToken ct)
     {
         var refusal = WebhookAuth.Check(request, configuration.GetSection(SectionName), counters);
         if (refusal is not null)
@@ -50,20 +50,41 @@ public static class WebhookEventEndpoint
             return Reply(refusal.Value.Status, refusal.Value.Result, refusal.Value.Detail);
         }
 
-        using var ms = new MemoryStream();
-        var buffer = new byte[8192];
-        int n;
-        while ((n = await request.Body.ReadAsync(buffer, ct)) > 0)
+        byte[]? payload;
+        byte[]? snapshot = null;
+        var snapshotType = "";
+        if (WebhookSnapshotUpload.IsMultipart(request))
         {
-            if (ms.Length + n > MaxBodyBytes)
+            // PROPOSAL, not decided by the owner: multipart/form-data with parts "event" and optional "snapshot".
+            var parsed = await WebhookSnapshotUpload.ReadAsync(request, MaxBodyBytes, ct);
+            if (parsed.Event is null)
             {
-                return Reply(StatusCodes.Status413PayloadTooLarge, "too-large", "body exceeds the size cap");
+                if (parsed.Status == StatusCodes.Status400BadRequest) counters.Record(EventOutcome.Unparseable);
+                return Reply(parsed.Status, parsed.Result!, parsed.Detail);
             }
 
-            ms.Write(buffer, 0, n);
+            payload = parsed.Event;
+            snapshot = parsed.Snapshot;
+            snapshotType = parsed.SnapshotContentType ?? "";
+        }
+        else
+        {
+            using var ms = new MemoryStream();
+            var buffer = new byte[8192];
+            int n;
+            while ((n = await request.Body.ReadAsync(buffer, ct)) > 0)
+            {
+                if (ms.Length + n > MaxBodyBytes)
+                {
+                    return Reply(StatusCodes.Status413PayloadTooLarge, "too-large", "body exceeds the size cap");
+                }
+
+                ms.Write(buffer, 0, n);
+            }
+
+            payload = ms.ToArray();
         }
 
-        var payload = ms.ToArray();
         if (!AiEventPayloadCodec.TryRead(payload, out var aiEvent, out var error))
         {
             counters.Record(EventOutcome.Unparseable);
@@ -76,7 +97,7 @@ public static class WebhookEventEndpoint
         return outcome switch
         {
             // A replay of a stored event is success: the AI's retry must stop.
-            EventOutcome.Stored => await StoredAsync(aiEvent!, republisher, ct),
+            EventOutcome.Stored => await StoredAsync(aiEvent!, republisher, services, snapshot, snapshotType, logger, ct),
             EventOutcome.DuplicateIgnored => Reply(StatusCodes.Status200OK, "duplicate", null),
             // PROPOSAL: 4xx for what a retry cannot fix, 503 for what it might.
             EventOutcome.Rejected => Reply(StatusCodes.Status400BadRequest, "rejected", "the event failed validation; see the service log"),
@@ -89,10 +110,14 @@ public static class WebhookEventEndpoint
     // Proposal: republish after the commit and before the answer, so a test (and the AI) can rely on the
     // bus copy being out when the 2xx arrives. A broker failure is logged by the republisher and never
     // changes the answer: the row is stored.
-    private static async Task<IResult> StoredAsync(AiEvent aiEvent, WebhookRepublisher republisher, CancellationToken ct)
+    private static async Task<IResult> StoredAsync(
+        AiEvent aiEvent, WebhookRepublisher republisher, IServiceProvider services, byte[]? snapshot, string snapshotType, ILogger logger, CancellationToken ct)
     {
+        // The snapshot is written only for a newly stored event (never on duplicate, conflict or rejection).
+        // PROPOSAL: if that write fails the answer is still 200 and the detail says so; the row is committed.
+        var snapshotProblem = snapshot is null ? null : await WebhookSnapshotUpload.StoreAsync(services, aiEvent, snapshot, snapshotType, logger, ct);
         await republisher.TryPublishAsync(aiEvent, ct);
-        return Reply(StatusCodes.Status200OK, "stored", null);
+        return Reply(StatusCodes.Status200OK, "stored", snapshotProblem);
     }
 
     private static IResult Reply(int status, string result, string? detail) =>
