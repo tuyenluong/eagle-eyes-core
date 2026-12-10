@@ -1,4 +1,4 @@
-using EagleEyes.Service.Events;
+using EagleEyes.Contracts.V1;
 
 namespace EagleEyes.Service.Events;
 
@@ -9,7 +9,7 @@ namespace EagleEyes.Service.Events;
 /// and storage are the MQTT path's own.
 /// </summary>
 /// <remarks>
-/// Plan item 1 only. Not here yet: TLS and per-server credentials, snapshot upload, republish onto the bus.
+/// Stored events are republished onto the bus (<see cref="WebhookRepublisher"/>). Not here yet: TLS and per-server credentials, snapshot upload.
 /// Until auth exists the endpoint is OFF by default (<c>EventWebhook:Enabled</c>, PROPOSAL: the card does
 /// not name the flag) and, when off, the route is not mapped at all (404).
 /// </remarks>
@@ -41,7 +41,7 @@ public static class WebhookEventEndpoint
     }
 
     private static async Task<IResult> HandleAsync(
-        HttpRequest request, EventIngestor ingestor, EventCounters counters, ILogger<EventIngestor> logger, CancellationToken ct)
+        HttpRequest request, EventIngestor ingestor, WebhookRepublisher republisher, EventCounters counters, ILogger<EventIngestor> logger, CancellationToken ct)
     {
         using var ms = new MemoryStream();
         var buffer = new byte[8192];
@@ -69,7 +69,7 @@ public static class WebhookEventEndpoint
         return outcome switch
         {
             // A replay of a stored event is success: the AI's retry must stop.
-            EventOutcome.Stored => Reply(StatusCodes.Status200OK, "stored", null),
+            EventOutcome.Stored => await StoredAsync(aiEvent!, republisher, ct),
             EventOutcome.DuplicateIgnored => Reply(StatusCodes.Status200OK, "duplicate", null),
             // PROPOSAL: 4xx for what a retry cannot fix, 503 for what it might.
             EventOutcome.Rejected => Reply(StatusCodes.Status400BadRequest, "rejected", "the event failed validation; see the service log"),
@@ -77,6 +77,15 @@ public static class WebhookEventEndpoint
             EventOutcome.StoreRefused => Reply(StatusCodes.Status422UnprocessableEntity, "refused", "the store refused the event (unknown camera_id?)"),
             _ => Reply(StatusCodes.Status503ServiceUnavailable, "store-failed", "try again"),
         };
+    }
+
+    // Proposal: republish after the commit and before the answer, so a test (and the AI) can rely on the
+    // bus copy being out when the 2xx arrives. A broker failure is logged by the republisher and never
+    // changes the answer: the row is stored.
+    private static async Task<IResult> StoredAsync(AiEvent aiEvent, WebhookRepublisher republisher, CancellationToken ct)
+    {
+        await republisher.TryPublishAsync(aiEvent, ct);
+        return Reply(StatusCodes.Status200OK, "stored", null);
     }
 
     private static IResult Reply(int status, string result, string? detail) =>

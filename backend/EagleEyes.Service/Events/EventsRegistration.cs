@@ -29,6 +29,7 @@ public static class EventsRegistration
         services.Configure<EventStreamOptions>(configuration.GetSection(EventStreamOptions.SectionName));
         services.AddSingleton(sp => new EventBroadcaster(sp.GetRequiredService<IOptions<EventStreamOptions>>().Value.SubscriberBuffer));
         services.AddSingleton<EventIngestor>();
+        services.AddSingleton<WebhookRepublisher>();
         services.AddSingleton<IAiEventSource>(sp =>
         {
             var source = ActivatorUtilities.CreateInstance<MqttAiEventSource>(sp);

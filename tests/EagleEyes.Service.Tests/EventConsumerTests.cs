@@ -353,7 +353,7 @@ public sealed class EventConsumerTests
             "module_id_version", "ts_utc", "clip_ref", "zone_id", "rule_id", "schema_version",
             "eagleeyes/events", "MQTTnet", "JsonParser", "InvalidProtocolBuffer",
         ];
-        string[] adapterFiles = ["MqttAiEventSource.cs", "AiEventPayloadCodec.cs", "EventBusOptions.cs"];
+        string[] adapterFiles = ["MqttAiEventSource.cs", "AiEventPayloadCodec.cs", "EventBusOptions.cs", "WebhookRepublisher.cs"];
 
         var serviceDir = Path.Combine(RepoRoot(), "backend", "EagleEyes.Service");
         var offenders = new List<string>();
