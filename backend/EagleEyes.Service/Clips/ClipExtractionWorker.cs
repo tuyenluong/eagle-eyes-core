@@ -1,4 +1,5 @@
 using EagleEyes.Core;
+using EagleEyes.Core.Nvr;
 using EagleEyes.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -85,7 +86,9 @@ public sealed class ClipExtractionWorker(
     IObjectStore store,
     IOptions<ClipExtractionOptions> options,
     TimeProvider time,
-    ILogger<ClipExtractionWorker> logger) : BackgroundService
+    ILogger<ClipExtractionWorker> logger,
+    IClipCameraDirectory? cameras = null,
+    INvrAdapter? nvr = null) : BackgroundService
 {
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -123,6 +126,11 @@ public sealed class ClipExtractionWorker(
                 logger.LogWarning("No clip for event {EventId} of camera {CameraId}: {Reason}.", request.EventRowId, request.CameraId, refusal.Reason);
                 return false;
             }
+            catch (PermanentNvrException nvrFailure)
+            {
+                logger.LogError("No clip for event {EventId} of camera {CameraId}: NVR fallback failed: {Reason}.", request.EventRowId, request.CameraId, nvrFailure.Message);
+                return false;
+            }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 if (ClipRetryPolicy.AfterTransientFailure(attempt, o.MaxAttempts) == ClipRetryDecision.GiveUpExhausted)
@@ -143,7 +151,13 @@ public sealed class ClipExtractionWorker(
 
         var segments = await events.LoadSegmentsAsync(request.CameraId, ct).ConfigureAwait(false);
         var plan = ClipPlanner.Plan(segments, request.EventTime, TimeSpan.FromSeconds(o.PreSeconds), TimeSpan.FromSeconds(o.PostSeconds), File.Exists);
-        if (!plan.IsAvailable) throw new PermanentRefusalException(plan.Reason!.Value);
+
+        // Proposal for D5h: the NVR is the source when the camera's effective mode is NVR (the ring is off, so our own
+        // segments are not looked at), and also when a Hybrid camera's own segments do not cover the whole event window.
+        // A VMS camera never goes to the NVR, and a camera we cannot look up keeps the segment-only behaviour.
+        var camera = cameras is null ? null : await cameras.GetAsync(request.CameraId, ct).ConfigureAwait(false);
+        var viaNvr = camera is { EffectiveMode: RecordingMode.NVR } || (camera is { EffectiveMode: RecordingMode.Hybrid } && !plan.IsAvailable && nvr is not null);
+        if (!viaNvr && !plan.IsAvailable) throw new PermanentRefusalException(plan.Reason!.Value);
 
         var temp = Path.Combine(Path.GetTempPath(), "eagleeyes-clip-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
@@ -151,11 +165,16 @@ public sealed class ClipExtractionWorker(
         {
             var clipPath = Path.Combine(temp, "clip.mp4");
             var snapshotPath = Path.Combine(temp, "snapshot.jpg");
-            await maker.MakeAsync(plan, request.EventTime, clipPath, snapshotPath, ct).ConfigureAwait(false);
-
+            // Same key for both sources, so a reader cannot tell where the clip came from.
             var prefix = $"{request.CameraId}/{request.EventRowId}/";
-            await using (var snapshot = File.OpenRead(snapshotPath))
+            if (viaNvr)
             {
+                await FetchFromNvrAsync(request, camera!, o, clipPath, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await maker.MakeAsync(plan, request.EventTime, clipPath, snapshotPath, ct).ConfigureAwait(false);
+                await using var snapshot = File.OpenRead(snapshotPath);
                 await store.PutAsync(prefix + "snapshot.jpg", snapshot, "image/jpeg", ct).ConfigureAwait(false);
             }
 
@@ -172,6 +191,41 @@ public sealed class ClipExtractionWorker(
             try { Directory.Delete(temp, true); } catch (IOException) { }
         }
     }
+
+    private async Task FetchFromNvrAsync(ClipExtractionRequest request, ClipCameraInfo camera, ClipExtractionOptions o, string clipPath, CancellationToken ct)
+    {
+        if (nvr is null)
+        {
+            // Nothing registers an INvrAdapter yet (no ONVIF adapter exists), so say so and do not retry.
+            throw new PermanentNvrException($"the camera needs the NVR but no NVR adapter is available (mode {camera.EffectiveMode})");
+        }
+
+        var range = new NvrTimeRange(request.EventTime - TimeSpan.FromSeconds(o.PreSeconds), request.EventTime + TimeSpan.FromSeconds(o.PostSeconds));
+        NvrFetchedWindow fetched;
+        try
+        {
+            fetched = await nvr.FetchWindowAsync(new NvrChannelId(camera.NvrChannel), range, ct).ConfigureAwait(false);
+        }
+        catch (NvrWindowUnavailableException ex)
+        {
+            throw new PermanentNvrException(ex.Message);
+        }
+        catch (NvrChannelNotFoundException ex)
+        {
+            throw new PermanentNvrException(ex.Message);
+        }
+
+        try
+        {
+            File.Copy(fetched.Path, clipPath, true);
+        }
+        finally
+        {
+            try { File.Delete(fetched.Path); } catch (IOException) { }
+        }
+    }
+
+    private sealed class PermanentNvrException(string reason) : Exception(reason);
 
     private sealed class PermanentRefusalException(ClipUnavailableReason reason) : Exception
     {
