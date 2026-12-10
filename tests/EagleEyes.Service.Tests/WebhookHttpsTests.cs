@@ -70,11 +70,12 @@ public sealed class WebhookHttpsTests : IAsyncLifetime
         req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
             [new Oid("1.3.6.1.5.5.7.3.1")], critical: false));
         var created = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1));
-        // A PFX round trip is what SslStream needs on Windows. EphemeralKeySet is not supported on macOS, so the
-        // flag is used only where it is. Nothing is written to a file by this code.
+        // A PFX round trip is what SslStream needs on Windows. Windows SChannel cannot serve TLS from an ephemeral
+        // key and macOS does not support EphemeralKeySet, so the flag is used only on Linux. Nothing is written to
+        // a file by this code; the Windows key container is removed when the certificate is disposed.
         var pfx = created.Export(X509ContentType.Pfx, "mem");
         created.Dispose();
-        return X509CertificateLoader.LoadPkcs12(pfx, "mem", OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet);
+        return X509CertificateLoader.LoadPkcs12(pfx, "mem", OperatingSystem.IsLinux() ? X509KeyStorageFlags.EphemeralKeySet : X509KeyStorageFlags.DefaultKeySet);
     }
 
     private async Task<(int HttpsPort, int HttpPort)> StartAsync(string key)
