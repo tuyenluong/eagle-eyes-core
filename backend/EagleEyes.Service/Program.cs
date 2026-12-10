@@ -131,6 +131,7 @@ namespace EagleEyes.Service
                 counters = counters.Snapshot(),
             }));
             app.MapPlayback();
+            app.MapWebhookEvents(app.Configuration);
             app.MapGrpcService<CameraGrpcService>();
             app.MapGrpcService<VmsGrpcService>();
             return app;
