@@ -76,8 +76,9 @@ public sealed class DbRetentionSegmentStore(DbContextOptions<EagleEyesDbContext>
 /// <param name="RowsHealed">Rows removed because their file was already gone.</param>
 /// <param name="Failures">Files that could not be deleted; their rows were kept.</param>
 /// <param name="VolumeTargetReached">False when the volume is still above the low-water mark after the plan.</param>
+/// <param name="DeletedByRingCap">Segments deleted because a ring camera was over its byte cap.</param>
 /// <param name="SkippedLeased">Planned deletions skipped because an in-flight clip cut was reading the file; the next pass retries them.</param>
-public sealed record RetentionPassResult(int DeletedByAge, int DeletedByVolume, int RowsHealed, int Failures, bool VolumeTargetReached, int SkippedLeased = 0);
+public sealed record RetentionPassResult(int DeletedByAge, int DeletedByVolume, int RowsHealed, int Failures, bool VolumeTargetReached, int SkippedLeased = 0, int DeletedByRingCap = 0);
 
 /// <summary>One retention pass: heal missing-file rows, plan, then delete files and rows.</summary>
 public sealed class RetentionPass(
@@ -119,7 +120,7 @@ public sealed class RetentionPass(
 
         var plan = RetentionPlanner.Plan(live, now, volume.Read(segmentRoot), opts, segmentRoot);
 
-        int byAge = 0, byVolume = 0, failures = 0, skipped = 0;
+        int byAge = 0, byVolume = 0, byCap = 0, failures = 0, skipped = 0;
         var removed = new HashSet<long>();
         foreach (var deletion in plan.Deletions)
         {
@@ -152,7 +153,9 @@ public sealed class RetentionPass(
             await store.DeleteAsync(segment.Id, cancellationToken).ConfigureAwait(false);
             removed.Add(segment.Id);
             Log(segment, deletion.Reason.ToString());
-            if (deletion.Reason == RetentionReason.Age) byAge++; else byVolume++;
+            if (deletion.Reason == RetentionReason.Age) byAge++;
+            else if (deletion.Reason == RetentionReason.RingCap) byCap++;
+            else byVolume++;
         }
 
         // What a ring camera still holds: its rows that survived this pass (skipped and failed deletions stay on disk).
@@ -160,7 +163,7 @@ public sealed class RetentionPass(
             .GroupBy(r => r.CameraId, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Sum(r => r.SizeBytes), StringComparer.Ordinal));
 
-        return new RetentionPassResult(byAge, byVolume, healed, failures, plan.VolumeTargetReached, skipped);
+        return new RetentionPassResult(byAge, byVolume, healed, failures, plan.VolumeTargetReached, skipped, byCap);
     }
 
     private void Log(RetentionCandidate row, string reason) =>

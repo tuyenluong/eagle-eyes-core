@@ -30,6 +30,9 @@ public enum RetentionReason
 
     /// <summary>The volume is above the high-water mark.</summary>
     Volume,
+
+    /// <summary>A Hybrid ring camera holds more than its byte cap.</summary>
+    RingCap,
 }
 
 /// <summary>One planned deletion.</summary>
@@ -98,6 +101,30 @@ public static class RetentionPlanner
         }
 
         var agedIds = aged.Select(c => c.Id).ToHashSet();
+
+        // Proposal: a per-camera byte cap on the ring (RingMaxBytesPerCamera). Applies only to ring cameras, after the age rule,
+        // oldest first, and never to the camera's newest row (the recorder may be writing it); that row still counts toward the bytes.
+        if (options.RingMaxBytesPerCamera is > 0 and var cap)
+        {
+            foreach (var camera in eligible.Where(c => c.RingMinutes is not null).GroupBy(c => c.CameraId, StringComparer.Ordinal))
+            {
+                var held = camera.Where(c => !agedIds.Contains(c.Id)).ToList();
+                var bytes = held.Sum(c => c.SizeBytes);
+                foreach (var segment in held.Where(c => !newestIds.Contains(c.Id)).OrderBy(c => c.StartedAt).ThenBy(c => c.Id))
+                {
+                    if (bytes <= cap)
+                    {
+                        break;
+                    }
+
+                    deletions.Add(new PlannedDeletion(segment, RetentionReason.RingCap));
+                    agedIds.Add(segment.Id);
+                    bytes -= segment.SizeBytes;
+                    used -= segment.SizeBytes;
+                }
+            }
+        }
+
         if (used * 100 > (long)options.HighWaterPercent * volume.TotalBytes)
         {
             var byVolume = deletable

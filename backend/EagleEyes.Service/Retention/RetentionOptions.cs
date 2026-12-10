@@ -24,6 +24,12 @@ public sealed class RetentionOptions
     /// <summary>Seconds between retention passes.</summary>
     public int IntervalSeconds { get; set; } = 60;
 
+    /// <summary>
+    /// Byte cap per Hybrid ring camera: after the age rule, its oldest segments are deleted until it holds at most this many bytes.
+    /// Null or 0 means no cap. Proposal: the card fixes no figure, so the default is off until the owner picks one.
+    /// </summary>
+    public long? RingMaxBytesPerCamera { get; set; }
+
     /// <summary>The maximum age as a time span.</summary>
     public TimeSpan MaxAge => TimeSpan.FromHours(MaxAgeHours);
 }
@@ -60,6 +66,11 @@ public sealed class RetentionOptionsValidator : IValidateOptions<RetentionOption
         if (options.IntervalSeconds < 5)
         {
             problems.Add($"{RetentionOptions.SectionName}:IntervalSeconds is {options.IntervalSeconds}; it must be at least 5.");
+        }
+
+        if (options.RingMaxBytesPerCamera < 0)
+        {
+            problems.Add($"{RetentionOptions.SectionName}:RingMaxBytesPerCamera is {options.RingMaxBytesPerCamera}; it must be 0 (no cap), empty, or positive.");
         }
 
         return problems;
