@@ -155,13 +155,13 @@ public sealed class RecordingPidFileTests : IDisposable
             RecordingPidFile.ForFolder(_folder, OsRecordingProcessInspector.Instance, NullLogger.Instance).Write(orphan.Id);
             Assert.True(File.Exists(PidPath));
 
-            bool? orphanGoneAtStart = null;
-            _launcher.OnStart = () => orphanGoneAtStart = orphan.HasExited;
+            _launcher.OnStart = () => { };
             await using var supervisor = Create(OsRecordingProcessInspector.Instance);
             supervisor.Start();
             await _launcher.NextAsync();
 
-            Assert.True(orphanGoneAtStart);
+            // The kill is asynchronous at the OS level, so wait a bounded time instead of reading HasExited once.
+            Assert.True(orphan.WaitForExit(TimeSpan.FromSeconds(10)), "the orphan was still running 10 s after the next start");
         }
         finally
         {

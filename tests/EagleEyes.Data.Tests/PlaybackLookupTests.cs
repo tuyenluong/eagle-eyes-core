@@ -82,6 +82,9 @@ public sealed class PlaybackLookupTests(ITestOutputHelper output) : IDisposable
     private const string PlanSql =
         "SELECT * FROM recording_segments WHERE camera_id='cam-03' AND started_at <= '2026-12-07T10:00:00.000000Z' ORDER BY started_at DESC LIMIT 1";
 
+    private static bool BenchmarksEnabled => Environment.GetEnvironmentVariable("EAGLEEYES_RUN_BENCHMARKS") == "1";
+
+    // Load-independent: correctness of the result plus the query plan. No wall-clock bound.
     private void RunScenario(string label, TimeSpan span)
     {
         var (segments, events) = Seed(span);
@@ -90,17 +93,44 @@ public sealed class PlaybackLookupTests(ITestOutputHelper output) : IDisposable
         var indexedPlan = Plan(PlanSql);
         Log($"[{label}] plan with index: {indexedPlan}");
         Assert.Contains(Segs, indexedPlan);
-        var with = Measure(span);
-        Log($"[{label}] WITH index   : median {F(with.medianMs)} ms, p99 {F(with.p99Ms)} ms, max {F(with.maxMs)} ms (500 lookups)");
+        Assert.DoesNotContain("SCAN recording_segments", indexedPlan);
+        CheckCorrectness(span);
 
         using (var c = _db.OpenRaw()) TestDb.Exec(c, $"DROP INDEX {Segs}");
         var noIndexPlan = Plan(PlanSql);
         Log($"[{label}] plan without index: {noIndexPlan}");
         Assert.DoesNotContain(Segs, noIndexPlan);
+    }
+
+    private void CheckCorrectness(TimeSpan span)
+    {
+        using var db = _db.NewContext();
+        var rng = new Random(7);
+        var start = Now - span;
+        for (var i = 0; i < 200; i++)
+        {
+            var cam = Seeder.CameraName(1 + rng.Next(Cameras));
+            var at = start + TimeSpan.FromSeconds(rng.Next(0, (int)span.TotalSeconds - SegmentSeconds)) + TimeSpan.FromMilliseconds(rng.Next(0, 1000));
+            var seg = Lookup(db, cam, at);
+            Assert.NotNull(seg);
+            Assert.True(seg!.StartedAt <= at && at < seg.EndedAt, "the returned segment does not cover the instant");
+        }
+    }
+
+    // Wall-clock bound: only meaningful on an idle machine. Run with EAGLEEYES_RUN_BENCHMARKS=1.
+    private void RunBenchmark(string label, TimeSpan span)
+    {
+        Assert.SkipUnless(BenchmarksEnabled, "benchmark; set EAGLEEYES_RUN_BENCHMARKS=1 to run");
+        var (segments, _) = Seed(span);
+        Log($"[{label}] benchmark seeded {segments} recording_segments");
+        Assert.Contains(Segs, Plan(PlanSql));
+        var with = Measure(span);
+        Log($"[{label}] WITH index   : median {F(with.medianMs)} ms, p99 {F(with.p99Ms)} ms, max {F(with.maxMs)} ms (500 lookups)");
+
+        using (var c = _db.OpenRaw()) TestDb.Exec(c, $"DROP INDEX {Segs}");
         var without = Measure(span, 100);
         Log($"[{label}] WITHOUT index: median {F(without.medianMs)} ms, p99 {F(without.p99Ms)} ms, max {F(without.maxMs)} ms (100 lookups)");
 
-        // The index must matter, and must be fast in absolute terms (generous bound, not a benchmark).
         Assert.True(with.medianMs < without.medianMs, "the index did not make the lookup faster");
         Assert.True(with.p99Ms < 50, $"indexed lookup p99 {with.p99Ms} ms exceeds 50 ms");
     }
@@ -110,6 +140,14 @@ public sealed class PlaybackLookupTests(ITestOutputHelper output) : IDisposable
 
     [Fact]
     public void Playback_lookup_30_days_8_cameras() => RunScenario("30d", TimeSpan.FromDays(30));
+
+    [Fact]
+    [Trait("Category", "Benchmark")]
+    public void Playback_lookup_72_hours_8_cameras_p99_benchmark() => RunBenchmark("72h", TimeSpan.FromHours(72));
+
+    [Fact]
+    [Trait("Category", "Benchmark")]
+    public void Playback_lookup_30_days_8_cameras_p99_benchmark() => RunBenchmark("30d", TimeSpan.FromDays(30));
 
     [Fact]
     public void Event_timeline_query_uses_the_camera_ts_index_on_the_72_hour_table()
