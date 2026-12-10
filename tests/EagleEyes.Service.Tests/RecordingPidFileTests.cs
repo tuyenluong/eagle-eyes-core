@@ -148,7 +148,10 @@ public sealed class RecordingPidFileTests : IDisposable
     {
         if (OperatingSystem.IsWindows()) return;
 
-        using var orphan = Process.Start(new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", "sleep 30; echo done" } })!;
+        // Start sleep itself, not through /bin/sh: on macOS /bin/sh re-execs into bash just after
+        // start, so the name recorded by Write ("sh") could differ from the one seen at reclaim ("bash"),
+        // and the name guard against pid reuse would rightly leave the orphan running.
+        using var orphan = Process.Start(new ProcessStartInfo("/bin/sleep") { ArgumentList = { "30" } })!;
         try
         {
             // What a run that died hard leaves behind: the file, and the process still running.
