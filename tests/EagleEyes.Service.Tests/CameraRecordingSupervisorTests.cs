@@ -270,10 +270,51 @@ public sealed class CameraRecordingSupervisorTests
             Assert.Equal("last", exit.LastErrorLine);
         }
 
-        await using var sleeping = launcher.Start(Cam, "/bin/sh", ["-c", "sleep 30; echo done"]);
-        Assert.False(sleeping.Exited.IsCompleted);
-        await sleeping.KillAsync(CancellationToken.None).WaitAsync(Timeout, TestContext.Current.CancellationToken);
-        Assert.True(sleeping.Exited.IsCompleted);
+        // The kill must land after the shell has really forked its child: if it lands while sh is still
+        // forking, the tree walk only sees sh, the child survives holding stderr open, and Exited
+        // (which waits for stderr EOF) does not complete for 30 s. So wait for the child pid first.
+        var pidFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pid");
+        try
+        {
+            await using var sleeping = launcher.Start(Cam, "/bin/sh", ["-c", $"sleep 30 & echo $! > '{pidFile}'; wait"]);
+            Assert.False(sleeping.Exited.IsCompleted);
+
+            var childPid = 0;
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (childPid == 0 && DateTime.UtcNow < deadline)
+            {
+                if (File.Exists(pidFile) && int.TryParse((await File.ReadAllTextAsync(pidFile, TestContext.Current.CancellationToken)).Trim(), out var pid))
+                    childPid = pid;
+                else
+                    await Task.Delay(20, TestContext.Current.CancellationToken);
+            }
+            Assert.NotEqual(0, childPid);
+
+            await sleeping.KillAsync(CancellationToken.None).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+            await sleeping.Exited.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+            Assert.True(sleeping.Exited.IsCompleted);
+
+            var gone = false;
+            deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (!gone && DateTime.UtcNow < deadline)
+            {
+                try
+                {
+                    using var child = System.Diagnostics.Process.GetProcessById(childPid);
+                    gone = child.HasExited;
+                }
+                catch (ArgumentException)
+                {
+                    gone = true;
+                }
+                if (!gone) await Task.Delay(50, TestContext.Current.CancellationToken);
+            }
+            Assert.True(gone, "the grandchild process survived the tree kill");
+        }
+        finally
+        {
+            File.Delete(pidFile);
+        }
     }
 
     private sealed class FakeSegmentWriter : ISegmentIndexWriter
