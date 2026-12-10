@@ -25,6 +25,7 @@ public sealed class WebhookEventEndpointTests : IAsyncLifetime
     private DbContextOptions<EagleEyesDbContext> _db = null!;
     private WebApplication _app = null!;
     private HttpClient _http = null!;
+    private readonly string _key = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
     private MqttServer _broker = null!;
     private IMqttClient _subscriber = null!;
     private readonly ConcurrentQueue<(string Topic, byte[] Payload)> _seen = new();
@@ -61,6 +62,8 @@ public sealed class WebhookEventEndpointTests : IAsyncLifetime
             "--MediaServer:ReconcileEnabled=false",
             $"--EventBus:DatabasePath={dbPath}",
             "--EventWebhook:Enabled=true",
+            "--EventWebhook:AllowInsecureHttp=true",
+            $"--EventWebhook:Servers:ai-test:KeyHash={WebhookAuth.HashKey(_key)}",
             // Plaintext loopback broker with no accounts, for the test only. The consumer stays off.
             "--EventBus:Host=127.0.0.1",
             $"--EventBus:Port={mqttPort}",
@@ -68,6 +71,7 @@ public sealed class WebhookEventEndpointTests : IAsyncLifetime
         ]);
         await _app.StartAsync(Ct);
         _http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+        _http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _key);
     }
 
     public async ValueTask DisposeAsync()

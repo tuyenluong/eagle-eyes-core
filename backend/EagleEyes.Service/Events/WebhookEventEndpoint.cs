@@ -9,7 +9,7 @@ namespace EagleEyes.Service.Events;
 /// and storage are the MQTT path's own.
 /// </summary>
 /// <remarks>
-/// Stored events are republished onto the bus (<see cref="WebhookRepublisher"/>). Not here yet: TLS and per-server credentials, snapshot upload.
+/// Stored events are republished onto the bus (<see cref="WebhookRepublisher"/>). TLS-only and per-server bearer keys are in <see cref="WebhookAuth"/>. Not here yet: snapshot upload.
 /// Until auth exists the endpoint is OFF by default (<c>EventWebhook:Enabled</c>, PROPOSAL: the card does
 /// not name the flag) and, when off, the route is not mapped at all (404).
 /// </remarks>
@@ -41,8 +41,15 @@ public static class WebhookEventEndpoint
     }
 
     private static async Task<IResult> HandleAsync(
-        HttpRequest request, EventIngestor ingestor, WebhookRepublisher republisher, EventCounters counters, ILogger<EventIngestor> logger, CancellationToken ct)
+        HttpRequest request, IConfiguration configuration, EventIngestor ingestor, WebhookRepublisher republisher, EventCounters counters, ILogger<EventIngestor> logger, CancellationToken ct)
     {
+        var refusal = WebhookAuth.Check(request, configuration.GetSection(SectionName), counters);
+        if (refusal is not null)
+        {
+            logger.LogWarning("Webhook request refused before decoding: {Reason}", refusal.Value.Result);
+            return Reply(refusal.Value.Status, refusal.Value.Result, refusal.Value.Detail);
+        }
+
         using var ms = new MemoryStream();
         var buffer = new byte[8192];
         int n;

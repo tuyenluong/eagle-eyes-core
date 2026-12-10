@@ -40,9 +40,23 @@ public sealed class EventCounters
 {
     private readonly ConcurrentDictionary<EventOutcome, long> _counts = new();
     private long _received;
+    private long _unauthenticated;
+    private long _insecureRefused;
 
     /// <summary>Messages taken off the bus, whatever became of them.</summary>
     public long Received => Interlocked.Read(ref _received);
+
+    /// <summary>Webhook requests refused for a missing or wrong credential (PROPOSAL scheme, see WebhookAuth).</summary>
+    public long Unauthenticated => Interlocked.Read(ref _unauthenticated);
+
+    /// <summary>Webhook requests refused because they were not HTTPS (or no server is configured).</summary>
+    public long InsecureRefused => Interlocked.Read(ref _insecureRefused);
+
+    /// <summary>Counts one unauthenticated webhook request.</summary>
+    public void RecordUnauthenticated() => Interlocked.Increment(ref _unauthenticated);
+
+    /// <summary>Counts one webhook request refused for transport.</summary>
+    public void RecordInsecureRefused() => Interlocked.Increment(ref _insecureRefused);
 
     /// <summary>Counts one delivery before anything has been decided about it.</summary>
     public void Delivered() => Interlocked.Increment(ref _received);
@@ -74,6 +88,8 @@ public sealed class EventCounters
         }
 
         d["not_stored"] = NotStored;
+        d["webhook_unauthenticated"] = Unauthenticated;
+        d["webhook_insecure_refused"] = InsecureRefused;
         return d;
     }
 
