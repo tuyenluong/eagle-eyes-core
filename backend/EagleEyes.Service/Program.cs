@@ -75,6 +75,8 @@ namespace EagleEyes.Service
                 client.BaseAddress = new Uri(o.ApiBaseUrl);
                 client.Timeout = o.RequestTimeout;
             });
+            // NVR playback: optional INvrAdapter (none registered today) and its window cache.
+            builder.Services.AddSingleton<NvrPlayback>();
             builder.Services.AddSingleton<IMediaServerControl>(sp =>
             {
                 var control = sp.GetRequiredService<MediaMtxClient>();
